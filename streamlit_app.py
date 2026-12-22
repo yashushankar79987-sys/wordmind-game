@@ -9,7 +9,76 @@ st.set_page_config(page_title="Word Mind", page_icon="🧠", layout="centered")
 ml_model = WordMindML(VOCAB)
 
 
-def init_state():
+def def render_stage_html(state):
+    """Build standalone HTML + CSS + SVG for the animated stage iframe."""
+    svg_markup = build_stage_svg(state)
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        html, body {{
+          margin: 0;
+          padding: 0;
+          background: transparent;
+          height: 100%;
+          overflow: hidden;
+          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }}
+        .wm-stage {{
+          background: #0f172a;
+          border-radius: 12px;
+          height: 184px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid #334155;
+          overflow: hidden;
+          box-sizing: border-box;
+        }}
+        @keyframes kissTowardsScreen {{
+          0% {{ transform: translate(0px, 0px) scale(0.35); opacity: 0; }}
+          20% {{ opacity: 1; }}
+          80% {{ opacity: 1; }}
+          100% {{ transform: translate(0px, 18px) scale(3.6); opacity: 0; }}
+        }}
+        .kiss-toward-1 {{
+          animation: kissTowardsScreen 1.6s ease-in infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }}
+        .kiss-toward-2 {{
+          animation: kissTowardsScreen 1.6s ease-in 0.5s infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }}
+        .kiss-toward-3 {{
+          animation: kissTowardsScreen 1.6s ease-in 1.0s infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }}
+        @keyframes hangDropAndSwing {{
+          0% {{ transform: translateY(-10px) rotate(0deg); }}
+          20% {{ transform: translateY(4px) rotate(4deg); }}
+          45% {{ transform: translateY(0px) rotate(-5deg); }}
+          70% {{ transform: translateY(0px) rotate(4deg); }}
+          100% {{ transform: translateY(0px) rotate(0deg); }}
+        }}
+        .hang-drop {{
+          transform-box: view-box;
+          transform-origin: 145px 18px;
+          animation: hangDropAndSwing 2.2s ease-in-out infinite;
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="wm-stage">{svg_markup}</div>
+    </body>
+    </html>
+    """
+
+
+init_state():
     """Initialize Streamlit session state for Q&A gameplay."""
     if "secret" not in st.session_state:
         item = pick_question()
@@ -163,6 +232,75 @@ def build_stage_svg(state):
       <line x1="178" y1="126" x2="190" y2="156" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
       <text x="202" y="54" fill="#38bdf8" font-size="18" font-weight="bold">?</text>
     </svg>
+    """
+
+
+def render_stage_html(state):
+    """Build standalone HTML + CSS + SVG for the animated stage iframe."""
+    svg_markup = build_stage_svg(state)
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        html, body {{
+          margin: 0;
+          padding: 0;
+          background: transparent;
+          height: 100%;
+          overflow: hidden;
+          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }}
+        .wm-stage {{
+          background: #0f172a;
+          border-radius: 12px;
+          height: 184px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid #334155;
+          overflow: hidden;
+          box-sizing: border-box;
+        }}
+        @keyframes kissTowardsScreen {{
+          0% {{ transform: translate(0px, 0px) scale(0.35); opacity: 0; }}
+          20% {{ opacity: 1; }}
+          80% {{ opacity: 1; }}
+          100% {{ transform: translate(0px, 18px) scale(3.6); opacity: 0; }}
+        }}
+        .kiss-toward-1 {{
+          animation: kissTowardsScreen 1.6s ease-in infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }}
+        .kiss-toward-2 {{
+          animation: kissTowardsScreen 1.6s ease-in 0.5s infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }}
+        .kiss-toward-3 {{
+          animation: kissTowardsScreen 1.6s ease-in 1.0s infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+        }}
+        @keyframes hangDropAndSwing {{
+          0% {{ transform: translateY(-10px) rotate(0deg); }}
+          20% {{ transform: translateY(4px) rotate(4deg); }}
+          45% {{ transform: translateY(0px) rotate(-5deg); }}
+          70% {{ transform: translateY(0px) rotate(4deg); }}
+          100% {{ transform: translateY(0px) rotate(0deg); }}
+        }}
+        .hang-drop {{
+          transform-box: view-box;
+          transform-origin: 145px 18px;
+          animation: hangDropAndSwing 2.2s ease-in-out infinite;
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="wm-stage">{svg_markup}</div>
+    </body>
+    </html>
     """
 
 
@@ -323,7 +461,19 @@ st.html(
         <div class="wm-tab wins">Wins: {st.session_state.wins}</div>
         <div class="wm-tab losses">Losses: {st.session_state.losses}</div>
       </div>
-      <div class="wm-stage">{build_stage_svg(state)}</div>
+    </div>
+    """
+)
+
+stage_html = render_stage_html(state)
+if hasattr(st, "iframe"):
+    st.iframe(stage_html, height=188)
+else:
+    components.html(stage_html, height=188)
+
+st.html(
+    f"""
+    <div class="wm-card">
       <div class="wm-question"><strong>Question:</strong> {safe_question}</div>
       <div class="wm-word">{spaced_pattern}</div>
       {status_html}
