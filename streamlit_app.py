@@ -269,6 +269,9 @@ st.html(
         font-size: 1rem !important;
         font-weight: 600 !important;
       }}
+      .st-key-letter_input [data-testid="InputInstructions"] {{
+        display: none !important;
+      }}
 
       @media (max-width: 540px) {{
         .wm-card {{
@@ -333,7 +336,7 @@ st.text_input(
     key="letter_input",
     max_chars=1,
     autocomplete="off",
-    placeholder="Tap here to open mobile keyboard (or type A–Z directly on PC)",
+    placeholder="Tap to type a letter (A–Z)",
     disabled=st.session_state.game_over,
     on_change=handle_text_guess,
     label_visibility="collapsed",
