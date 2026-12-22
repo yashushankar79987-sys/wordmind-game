@@ -1,11 +1,8 @@
 import html
-import string
 import streamlit as st
 import streamlit.components.v1 as components
 
 from wordmind_core import VOCAB, WordMindML, pick_question
-
-MAX_TRIES = 5
 
 st.set_page_config(page_title="Word Mind", page_icon="🧠", layout="centered")
 
@@ -13,139 +10,179 @@ ml_model = WordMindML(VOCAB)
 
 
 def init_state():
-    """Initialize Streamlit session state for the game."""
+    """Initialize Streamlit session state for Q&A gameplay."""
     if "secret" not in st.session_state:
         item = pick_question()
         st.session_state.secret = item["word"].upper()
         st.session_state.question = item["question"]
-        st.session_state.guessed = []
-        st.session_state.tries = MAX_TRIES
+        st.session_state.hint_letters = []
         st.session_state.wins = 0
         st.session_state.losses = 0
         st.session_state.game_over = False
         st.session_state.result = ""
-    if "letter_input" not in st.session_state:
-        st.session_state.letter_input = ""
+        st.session_state.last_guess = ""
 
 
 def start_new_game():
-    """Start a fresh round, excluding the previous secret word."""
+    """Load the next question, avoiding immediate repeats."""
     item = pick_question(st.session_state.get("secret", ""))
     st.session_state.secret = item["word"].upper()
     st.session_state.question = item["question"]
-    st.session_state.guessed = []
-    st.session_state.tries = MAX_TRIES
+    st.session_state.hint_letters = []
     st.session_state.game_over = False
     st.session_state.result = ""
-    st.session_state.letter_input = ""
+    st.session_state.last_guess = ""
 
 
-def get_pattern():
-    """Return the masked word pattern from the current guessed letters."""
-    guessed_set = set(st.session_state.guessed)
-    return "".join(ch if ch in guessed_set else "_" for ch in st.session_state.secret)
+def get_clue_pattern():
+    """Return masked clue pattern showing any revealed hint letters."""
+    if st.session_state.game_over:
+        return st.session_state.secret
+    revealed = set(st.session_state.hint_letters)
+    return "".join(ch if ch in revealed else "_" for ch in st.session_state.secret)
 
 
-def make_guess(letter):
-    """Handle a single letter guess and update win/loss state once."""
-    st.session_state.letter_input = ""
-    if st.session_state.game_over or not st.session_state.secret:
+def use_hint():
+    """Reveal one helpful letter using the ML model without ending the round."""
+    if st.session_state.game_over:
         return
-    letter = letter.upper()
-    if not letter.isalpha() or len(letter) != 1:
-        return
-    if letter in st.session_state.guessed:
-        return
-
-    st.session_state.guessed.append(letter)
-    if letter not in st.session_state.secret:
-        st.session_state.tries = max(0, st.session_state.tries - 1)
-
-    pattern = get_pattern()
+    pattern = get_clue_pattern()
     if "_" not in pattern:
+        return
+    ml = ml_model.analyze_state(pattern, st.session_state.hint_letters)
+    suggested = ml.get("hint", "?")
+    if suggested == "?" or suggested not in st.session_state.secret:
+        for ch in st.session_state.secret:
+            if ch not in st.session_state.hint_letters:
+                suggested = ch
+                break
+    if suggested != "?" and suggested not in st.session_state.hint_letters:
+        st.session_state.hint_letters.append(suggested)
+
+
+def submit_answer(raw_answer):
+    """Evaluate the user's answer and set win/lose state."""
+    if st.session_state.game_over:
+        return
+    cleaned = "".join(ch for ch in (raw_answer or "").strip().upper() if ch.isalpha())
+    if not cleaned:
+        return
+
+    st.session_state.last_guess = cleaned
+    if cleaned == st.session_state.secret:
         st.session_state.game_over = True
         st.session_state.result = "win"
         st.session_state.wins += 1
-    elif st.session_state.tries <= 0:
+    else:
         st.session_state.game_over = True
         st.session_state.result = "lose"
         st.session_state.losses += 1
 
 
-def handle_text_guess():
-    """Submit a letter typed via the mobile or desktop text input."""
-    raw = st.session_state.get("letter_input", "")
-    st.session_state.letter_input = ""
-    for ch in reversed(raw):
-        if ch.isalpha():
-            make_guess(ch)
-            break
-
-
-def build_stage_svg(state, tries):
-    """Render the hangman SVG matching the current game state."""
+def build_stage_svg(state):
+    """Render the idle, flying-kiss-towards-screen (win), or hanging-on-rope (lose) SVG."""
     if state == "win":
         return """
-        <svg width="240" height="150" viewBox="0 0 240 150">
-          <circle cx="95" cy="48" r="22" fill="#fde047" stroke="#facc15" stroke-width="2"/>
-          <circle cx="88" cy="44" r="3" fill="#0f172a"/>
-          <path d="M98 44 Q102 40 106 44" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-          <circle cx="101" cy="56" r="3.5" fill="#f43f5e"/>
-          <line x1="95" y1="70" x2="95" y2="115" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
-          <line x1="95" y1="85" x2="118" y2="66" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <line x1="95" y1="85" x2="72" y2="100" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <line x1="95" y1="115" x2="78" y2="142" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <line x1="95" y1="115" x2="112" y2="142" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <text x="122" y="64" font-size="22" class="kiss-heart">💋</text>
-          <text x="135" y="75" font-size="18" class="kiss-heart-2">❤️</text>
+        <svg width="260" height="175" viewBox="0 0 260 175">
+          <!-- Front-facing smiling man giving a flying kiss toward the viewer -->
+          <circle cx="130" cy="52" r="24" fill="#fde047" stroke="#facc15" stroke-width="2.5"/>
+          <!-- Left eye -->
+          <circle cx="121" cy="47" r="3.2" fill="#0f172a"/>
+          <!-- Right winking eye -->
+          <path d="M135 47 Q140 42 145 47" stroke="#0f172a" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          <!-- Rosy cheeks -->
+          <circle cx="115" cy="56" r="3.5" fill="#fb7185" opacity="0.55"/>
+          <circle cx="145" cy="56" r="3.5" fill="#fb7185" opacity="0.55"/>
+          <!-- Kissing lips -->
+          <circle cx="130" cy="61" r="4" fill="#f43f5e"/>
+          <!-- Body -->
+          <line x1="130" y1="76" x2="130" y2="128" stroke="#38bdf8" stroke-width="7" stroke-linecap="round"/>
+          <!-- Arms: right hand raised near mouth blowing kiss toward screen -->
+          <line x1="130" y1="92" x2="152" y2="70" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+          <line x1="130" y1="92" x2="104" y2="112" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+          <!-- Legs -->
+          <line x1="130" y1="128" x2="112" y2="162" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+          <line x1="130" y1="128" x2="148" y2="162" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+          <!-- Flying kisses zooming directly toward the screen -->
+          <g class="kiss-toward-1">
+            <text x="130" y="68" text-anchor="middle" font-size="22">💋</text>
+          </g>
+          <g class="kiss-toward-2">
+            <text x="130" y="68" text-anchor="middle" font-size="20">❤️</text>
+          </g>
+          <g class="kiss-toward-3">
+            <text x="130" y="68" text-anchor="middle" font-size="18">😘</text>
+          </g>
         </svg>
         """
 
-    wrong = MAX_TRIES - tries
-    head = '<circle cx="120" cy="52" r="14" stroke="#f8fafc" stroke-width="3.5" fill="none"/>' if wrong >= 1 else ""
-    body = '<line x1="120" y1="66" x2="120" y2="104" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong >= 2 else ""
-    left_arm = '<line x1="120" y1="76" x2="98" y2="92" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong >= 3 else ""
-    right_arm = '<line x1="120" y1="76" x2="142" y2="92" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong >= 4 else ""
-    legs_and_face = (
-        '<line x1="120" y1="104" x2="102" y2="128" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>'
-        '<line x1="120" y1="104" x2="138" y2="128" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>'
-        '<text x="111" y="54" fill="#ef4444" font-size="11" font-weight="bold">X X</text>'
-        '<path d="M113 60 Q120 55 127 60" stroke="#ef4444" stroke-width="2" fill="none"/>'
-        if wrong >= 5
-        else ""
-    )
-    group_class = "sway" if state == "lose" else ""
+    if state == "lose":
+        return """
+        <svg width="240" height="175" viewBox="0 0 240 175">
+          <!-- Gallows -->
+          <line x1="35" y1="162" x2="125" y2="162" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+          <line x1="65" y1="162" x2="65" y2="18" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+          <line x1="65" y1="18" x2="145" y2="18" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/>
+          <line x1="65" y1="42" x2="88" y2="18" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- Rope and hanging stick figure -->
+          <g class="hang-drop">
+            <line x1="145" y1="18" x2="145" y2="46" stroke="#d97706" stroke-width="3.5"/>
+            <ellipse cx="145" cy="52" rx="6" ry="3.5" stroke="#d97706" stroke-width="2.5" fill="none"/>
+            <!-- Head tilted -->
+            <circle cx="145" cy="64" r="15" stroke="#f8fafc" stroke-width="3.5" fill="#1e293b"/>
+            <text x="145" y="65" text-anchor="middle" fill="#ef4444" font-size="10" font-weight="bold">X  X</text>
+            <path d="M138 73 Q145 68 152 73" stroke="#ef4444" stroke-width="2" fill="none"/>
+            <!-- Body -->
+            <line x1="145" y1="79" x2="145" y2="122" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+            <!-- Limp arms -->
+            <line x1="145" y1="88" x2="128" y2="112" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="145" y1="88" x2="162" y2="112" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+            <!-- Limp legs -->
+            <line x1="145" y1="122" x2="132" y2="152" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="145" y1="122" x2="158" y2="152" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+        </svg>
+        """
 
-    return f"""
-    <svg width="200" height="150" viewBox="0 0 200 150">
-      <line x1="30" y1="140" x2="110" y2="140" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
-      <line x1="55" y1="140" x2="55" y2="18" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
-      <line x1="55" y1="18" x2="120" y2="18" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
-      <g class="{group_class}">
-        <line x1="120" y1="18" x2="120" y2="38" stroke="#d97706" stroke-width="3"/>
-        {head}{body}{left_arm}{right_arm}{legs_and_face}
-      </g>
+    # Waiting / active question state
+    return """
+    <svg width="240" height="175" viewBox="0 0 240 175">
+      <line x1="35" y1="162" x2="125" y2="162" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+      <line x1="65" y1="162" x2="65" y2="18" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+      <line x1="65" y1="18" x2="145" y2="18" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+      <line x1="145" y1="18" x2="145" y2="44" stroke="#d97706" stroke-width="3" stroke-dasharray="4 3"/>
+      <!-- Thinking man waiting for answer -->
+      <circle cx="178" cy="66" r="15" fill="#fde047" stroke="#facc15" stroke-width="2"/>
+      <circle cx="173" cy="63" r="2.3" fill="#0f172a"/>
+      <circle cx="183" cy="63" r="2.3" fill="#0f172a"/>
+      <line x1="173" y1="72" x2="183" y2="72" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+      <line x1="178" y1="81" x2="178" y2="126" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+      <line x1="178" y1="94" x2="162" y2="108" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="178" y1="94" x2="194" y2="108" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="178" y1="126" x2="166" y2="156" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="178" y1="126" x2="190" y2="156" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+      <text x="202" y="54" fill="#38bdf8" font-size="18" font-weight="bold">?</text>
     </svg>
     """
 
 
 init_state()
 
-pattern = get_pattern()
+clue_pattern = get_clue_pattern()
 state = st.session_state.result if st.session_state.game_over else "playing"
-spaced_pattern = " ".join(pattern)
+spaced_pattern = " ".join(clue_pattern)
 safe_question = html.escape(st.session_state.question)
+word_len = len(st.session_state.secret)
 
 if st.session_state.result == "win":
-    ml_text = "Awesome job! Click Next (or press Enter) for the next question."
-    status_html = f'<div class="wm-status win">YOU WIN! The answer was {st.session_state.secret}.</div>'
+    status_html = f'<div class="wm-status win">CORRECT! "{st.session_state.secret}" — Flying kiss for you! 💋</div>'
 elif st.session_state.result == "lose":
-    ml_text = "Out of attempts! Click Next (or press Enter) to try another question."
-    status_html = f'<div class="wm-status lose">GAME OVER! The answer was {st.session_state.secret}.</div>'
+    status_html = (
+        f'<div class="wm-status lose">WRONG! You answered "{html.escape(st.session_state.last_guess)}". '
+        f'The answer was {st.session_state.secret}.</div>'
+    )
 else:
-    ml = ml_model.analyze_state(pattern, st.session_state.guessed)
-    ml_text = f"Suggested Letter: '{ml['hint']}' ({ml['confidence']}% confidence) | Est. Win Chance: {ml['win_prob']}%"
-    status_html = '<div class="wm-status">&nbsp;</div>'
+    status_html = f'<div class="wm-clue-meta">{word_len} letters — Type your answer below</div>'
 
 st.html(
     f"""
@@ -155,11 +192,11 @@ st.html(
         color: #f8fafc;
       }}
       .block-container {{
-        padding-top: 1.2rem !important;
+        padding-top: 1.1rem !important;
         padding-bottom: 1.5rem !important;
         padding-left: 0.75rem !important;
         padding-right: 0.75rem !important;
-        max-width: 660px !important;
+        max-width: 640px !important;
       }}
       .wm-card {{
         background: #1e293b;
@@ -178,7 +215,7 @@ st.html(
       .wm-scoreboard {{
         display: flex;
         justify-content: center;
-        gap: 0.6rem;
+        gap: 0.75rem;
         flex-wrap: wrap;
         margin-bottom: 0.85rem;
       }}
@@ -186,17 +223,16 @@ st.html(
         background: #0f172a;
         border: 1px solid #334155;
         border-radius: 8px;
-        padding: 0.4rem 0.9rem;
+        padding: 0.4rem 1rem;
         font-weight: bold;
-        font-size: 0.9rem;
+        font-size: 0.92rem;
       }}
       .wm-tab.wins {{ color: #4ade80; border-color: #166534; }}
       .wm-tab.losses {{ color: #f87171; border-color: #991b1b; }}
-      .wm-tab.tries {{ color: #facc15; border-color: #854d0e; }}
       .wm-stage {{
         background: #0f172a;
         border-radius: 12px;
-        height: 155px;
+        height: 180px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -205,31 +241,27 @@ st.html(
         overflow: hidden;
       }}
       .wm-question {{
-        font-size: 1rem;
+        font-size: 1.05rem;
         color: #e2e8f0;
         background: #0f172a;
-        padding: 0.7rem 0.9rem;
+        padding: 0.75rem 0.95rem;
         border-radius: 8px;
         border-left: 4px solid #38bdf8;
-        margin-bottom: 0.7rem;
+        margin-bottom: 0.75rem;
         text-align: left;
       }}
       .wm-word {{
-        font-size: clamp(1.35rem, 6vw, 2rem);
-        letter-spacing: clamp(0.18rem, 1.2vw, 0.35rem);
-        margin: 0.65rem 0;
+        font-size: clamp(1.3rem, 6vw, 1.95rem);
+        letter-spacing: clamp(0.16rem, 1.1vw, 0.32rem);
+        margin: 0.55rem 0;
         font-weight: bold;
         color: #f8fafc;
         word-break: break-word;
       }}
-      .wm-ml {{
-        background: #0f172a;
-        border: 1px solid #334155;
-        border-radius: 10px;
-        padding: 0.6rem;
-        margin-bottom: 0.5rem;
+      .wm-clue-meta {{
         font-size: 0.9rem;
-        color: #a5f3fc;
+        color: #94a3b8;
+        min-height: 1.4rem;
       }}
       .wm-status {{
         font-size: 1.05rem;
@@ -240,78 +272,48 @@ st.html(
       .wm-status.win {{ color: #4ade80; }}
       .wm-status.lose {{ color: #f87171; }}
 
-      /* Keep the on-screen A-Z grid compact on both desktop and mobile */
-      .st-key-wm_keyboard [data-testid="stHorizontalBlock"] {{
-        display: grid !important;
-        grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
-        gap: 4px !important;
-        width: 100% !important;
-      }}
-      .st-key-wm_keyboard [data-testid="stColumn"],
-      .st-key-wm_keyboard [data-testid="column"] {{
-        width: 100% !important;
-        min-width: 0 !important;
-        flex: unset !important;
-      }}
-      .st-key-wm_keyboard button {{
-        min-height: 2.35rem !important;
-        padding: 0.2rem 0 !important;
-        font-weight: 700 !important;
-      }}
-      .st-key-wm_keyboard button p {{
-        font-size: 0.95rem !important;
-        margin: 0 !important;
-      }}
-
-      /* Mobile input styling */
-      .st-key-letter_input input {{
+      .st-key-answer_input input {{
         text-align: center !important;
-        font-size: 1rem !important;
+        font-size: 1.05rem !important;
         font-weight: 600 !important;
-      }}
-      .st-key-letter_input [data-testid="InputInstructions"] {{
-        display: none !important;
+        text-transform: uppercase;
       }}
 
-      @media (max-width: 540px) {{
-        .wm-card {{
-          padding: 0.9rem;
-        }}
-        .st-key-wm_keyboard [data-testid="stHorizontalBlock"] {{
-          gap: 3px !important;
-        }}
-        .st-key-wm_keyboard button {{
-          min-height: 2.15rem !important;
-          border-radius: 6px !important;
-        }}
-        .st-key-wm_keyboard button p {{
-          font-size: 0.85rem !important;
-        }}
+      /* Flying kiss zooming directly toward the screen */
+      @keyframes kissTowardsScreen {{
+        0% {{ transform: translate(0px, 0px) scale(0.35); opacity: 0; }}
+        20% {{ opacity: 1; }}
+        80% {{ opacity: 1; }}
+        100% {{ transform: translate(0px, 18px) scale(3.6); opacity: 0; }}
       }}
-
-      @keyframes floatKiss {{
-        0% {{ transform: translate(0, 0) scale(0.6); opacity: 0; }}
-        25% {{ opacity: 1; }}
-        100% {{ transform: translate(55px, -35px) scale(1.7); opacity: 0; }}
-      }}
-      .kiss-heart {{
-        animation: floatKiss 1.5s ease-out infinite;
+      .kiss-toward-1 {{
+        animation: kissTowardsScreen 1.6s ease-in infinite;
         transform-box: fill-box;
         transform-origin: center;
       }}
-      .kiss-heart-2 {{
-        animation: floatKiss 1.5s ease-out 0.5s infinite;
+      .kiss-toward-2 {{
+        animation: kissTowardsScreen 1.6s ease-in 0.5s infinite;
         transform-box: fill-box;
         transform-origin: center;
       }}
-      @keyframes swing {{
-        0%, 100% {{ transform: rotate(-4deg); }}
-        50% {{ transform: rotate(4deg); }}
+      .kiss-toward-3 {{
+        animation: kissTowardsScreen 1.6s ease-in 1.0s infinite;
+        transform-box: fill-box;
+        transform-origin: center;
       }}
-      .sway {{
+
+      /* Hangman drop and swing animation on wrong answer */
+      @keyframes hangDropAndSwing {{
+        0% {{ transform: translateY(-10px) rotate(0deg); }}
+        20% {{ transform: translateY(4px) rotate(4deg); }}
+        45% {{ transform: translateY(0px) rotate(-5deg); }}
+        70% {{ transform: translateY(0px) rotate(4deg); }}
+        100% {{ transform: translateY(0px) rotate(0deg); }}
+      }}
+      .hang-drop {{
         transform-box: view-box;
-        transform-origin: 120px 18px;
-        animation: swing 2s ease-in-out infinite;
+        transform-origin: 145px 18px;
+        animation: hangDropAndSwing 2.2s ease-in-out infinite;
       }}
     </style>
 
@@ -320,145 +322,74 @@ st.html(
       <div class="wm-scoreboard">
         <div class="wm-tab wins">Wins: {st.session_state.wins}</div>
         <div class="wm-tab losses">Losses: {st.session_state.losses}</div>
-        <div class="wm-tab tries">Attempts: {st.session_state.tries} / {MAX_TRIES}</div>
       </div>
-      <div class="wm-stage">{build_stage_svg(state, st.session_state.tries)}</div>
+      <div class="wm-stage">{build_stage_svg(state)}</div>
       <div class="wm-question"><strong>Question:</strong> {safe_question}</div>
       <div class="wm-word">{spaced_pattern}</div>
-      <div class="wm-ml">{html.escape(ml_text)}</div>
       {status_html}
     </div>
     """
 )
 
-st.text_input(
-    "Keyboard Input",
-    key="letter_input",
-    max_chars=1,
-    autocomplete="off",
-    placeholder="Tap to type a letter (A–Z)",
-    disabled=st.session_state.game_over,
-    on_change=handle_text_guess,
-    label_visibility="collapsed",
-)
+if not st.session_state.game_over:
+    with st.form("answer_form", clear_on_submit=True):
+        typed = st.text_input(
+            "Your Answer",
+            key="answer_input",
+            autocomplete="off",
+            placeholder="Type your answer and press Enter / Submit",
+            label_visibility="collapsed",
+        )
+        c1, c2 = st.columns([3, 1])
+        submitted = c1.form_submit_button("Submit Answer", type="primary", use_container_width=True)
+        hint_clicked = c2.form_submit_button("💡 Hint", use_container_width=True)
 
-with st.container(key="wm_keyboard"):
-    letters = list(string.ascii_uppercase)
-    for row_start in range(0, len(letters), 9):
-        row_letters = letters[row_start : row_start + 9]
-        cols = st.columns(9)
-        for col, ch in zip(cols, row_letters):
-            already_guessed = ch in st.session_state.guessed
-            col.button(
-                ch,
-                key=f"key_{ch}",
-                type="primary" if (already_guessed and ch in st.session_state.secret) else "secondary",
-                disabled=already_guessed or st.session_state.game_over,
-                on_click=make_guess,
-                args=(ch,),
-                use_container_width=True,
-            )
-
-if st.session_state.game_over:
-    st.button("Next →", key="next_btn", type="primary", on_click=start_new_game, use_container_width=True)
-elif st.session_state.guessed:
-    guessed_display = [
-        f"✓{c}" if c in st.session_state.secret else f"✕{c}"
-        for c in st.session_state.guessed
-    ]
-    st.caption(f"Guessed: {'  '.join(guessed_display)}")
+    if submitted and typed.strip():
+        submit_answer(typed)
+        st.rerun()
+    elif hint_clicked:
+        use_hint()
+        st.rerun()
+else:
+    st.button("Next Question →", key="next_btn", type="primary", on_click=start_new_game, use_container_width=True)
 
 components_script = """
-    <script>
-      (function () {
-        try {
-          const parentDoc = window.parent.document;
-          const parentWin = window.parent;
+<script>
+  (function () {
+    try {
+      const parentDoc = window.parent.document;
+      const parentWin = window.parent;
 
-          const configureMobileInput = () => {
-            const inp = parentDoc.querySelector(".st-key-letter_input input");
-            if (inp) {
-              inp.setAttribute("inputmode", "text");
-              inp.setAttribute("autocapitalize", "characters");
-              inp.setAttribute("autocorrect", "off");
-              inp.setAttribute("spellcheck", "false");
-              inp.setAttribute("enterkeyhint", "go");
-            }
-          };
-          configureMobileInput();
-
-          if (parentWin.__wordmindKeyBound) return;
-          parentWin.__wordmindKeyBound = true;
-
-          const clearInput = (inp) => {
-            const setter = Object.getOwnPropertyDescriptor(
-              parentWin.HTMLInputElement.prototype,
-              "value"
-            )?.set;
-            if (setter) {
-              setter.call(inp, "");
-            } else {
-              inp.value = "";
-            }
-          };
-
-          const clickLetterButton = (letter) => {
-            const btn = parentDoc.querySelector(`.st-key-key_${letter} button`);
-            if (btn && !btn.disabled) {
-              btn.click();
-              return true;
-            }
-            return false;
-          };
-
-          parentDoc.addEventListener("focusin", configureMobileInput);
-
-          parentDoc.addEventListener("input", (e) => {
-            const inp = e.target;
-            if (!inp || !inp.closest || !inp.closest(".st-key-letter_input")) return;
-            const lettersOnly = (inp.value || "").replace(/[^a-zA-Z]/g, "");
-            if (!lettersOnly) {
-              if (inp.value) clearInput(inp);
-              return;
-            }
-            const letter = lettersOnly.slice(-1).toUpperCase();
-            clearInput(inp);
-            clickLetterButton(letter);
-          });
-
-          parentDoc.addEventListener("keydown", (e) => {
-            if (e.ctrlKey || e.altKey || e.metaKey) return;
-            const active = parentDoc.activeElement;
-            const inLetterInput =
-              active && active.closest && active.closest(".st-key-letter_input");
-
-            if (e.key === "Enter") {
-              const nextBtn = parentDoc.querySelector(".st-key-next_btn button");
-              if (nextBtn && !nextBtn.disabled) {
-                e.preventDefault();
-                nextBtn.click();
-              }
-              return;
-            }
-
-            if (inLetterInput) return;
-            if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
-              return;
-            }
-
-            if (/^[a-zA-Z]$/.test(e.key)) {
-              const letter = e.key.toUpperCase();
-              if (clickLetterButton(letter)) {
-                e.preventDefault();
-              }
-            }
-          });
-        } catch (err) {
-          // Fallback to native st.text_input on_change if cross-origin prevents parent access
+      const configureInput = () => {
+        const inp = parentDoc.querySelector(".st-key-answer_input input");
+        if (inp) {
+          inp.setAttribute("inputmode", "text");
+          inp.setAttribute("autocapitalize", "characters");
+          inp.setAttribute("autocorrect", "off");
+          inp.setAttribute("spellcheck", "false");
+          inp.setAttribute("enterkeyhint", "send");
         }
-      })();
-    </script>
-    """
+      };
+      configureInput();
+
+      if (parentWin.__wordmindQABound) return;
+      parentWin.__wordmindQABound = true;
+
+      parentDoc.addEventListener("focusin", configureInput);
+      parentDoc.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.key === "Enter") {
+          const nextBtn = parentDoc.querySelector(".st-key-next_btn button");
+          if (nextBtn && !nextBtn.disabled) {
+            e.preventDefault();
+            nextBtn.click();
+          }
+        }
+      });
+    } catch (err) {}
+  })();
+</script>
+"""
 
 if hasattr(st, "iframe"):
     st.iframe(components_script, height=1)
