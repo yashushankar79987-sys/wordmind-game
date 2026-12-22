@@ -1,6 +1,7 @@
 import html
 import string
 import streamlit as st
+import streamlit.components.v1 as components
 
 from wordmind_core import VOCAB, WordMindML, pick_question
 
@@ -23,6 +24,8 @@ def init_state():
         st.session_state.losses = 0
         st.session_state.game_over = False
         st.session_state.result = ""
+    if "letter_input" not in st.session_state:
+        st.session_state.letter_input = ""
 
 
 def start_new_game():
@@ -34,6 +37,7 @@ def start_new_game():
     st.session_state.tries = MAX_TRIES
     st.session_state.game_over = False
     st.session_state.result = ""
+    st.session_state.letter_input = ""
 
 
 def get_pattern():
@@ -44,9 +48,12 @@ def get_pattern():
 
 def make_guess(letter):
     """Handle a single letter guess and update win/loss state once."""
+    st.session_state.letter_input = ""
     if st.session_state.game_over or not st.session_state.secret:
         return
     letter = letter.upper()
+    if not letter.isalpha() or len(letter) != 1:
+        return
     if letter in st.session_state.guessed:
         return
 
@@ -63,6 +70,16 @@ def make_guess(letter):
         st.session_state.game_over = True
         st.session_state.result = "lose"
         st.session_state.losses += 1
+
+
+def handle_text_guess():
+    """Submit a letter typed via the mobile or desktop text input."""
+    raw = st.session_state.get("letter_input", "")
+    st.session_state.letter_input = ""
+    for ch in reversed(raw):
+        if ch.isalpha():
+            make_guess(ch)
+            break
 
 
 def build_stage_svg(state, tries):
@@ -120,10 +137,10 @@ spaced_pattern = " ".join(pattern)
 safe_question = html.escape(st.session_state.question)
 
 if st.session_state.result == "win":
-    ml_text = "Awesome job! Click Next for the next question."
+    ml_text = "Awesome job! Click Next (or press Enter) for the next question."
     status_html = f'<div class="wm-status win">YOU WIN! The answer was {st.session_state.secret}.</div>'
 elif st.session_state.result == "lose":
-    ml_text = "Out of attempts! Click Next to try another question."
+    ml_text = "Out of attempts! Click Next (or press Enter) to try another question."
     status_html = f'<div class="wm-status lose">GAME OVER! The answer was {st.session_state.secret}.</div>'
 else:
     ml = ml_model.analyze_state(pattern, st.session_state.guessed)
@@ -137,34 +154,41 @@ st.html(
         background: #0f172a;
         color: #f8fafc;
       }}
+      .block-container {{
+        padding-top: 1.2rem !important;
+        padding-bottom: 1.5rem !important;
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+        max-width: 660px !important;
+      }}
       .wm-card {{
         background: #1e293b;
-        padding: 1.5rem;
+        padding: 1.25rem;
         border-radius: 16px;
         box-shadow: 0 10px 30px rgba(0,0,0,0.45);
         text-align: center;
-        margin-bottom: 1rem;
+        margin-bottom: 0.85rem;
       }}
       .wm-title {{
-        margin: 0 0 0.9rem 0;
+        margin: 0 0 0.75rem 0;
         color: #38bdf8;
-        font-size: 2rem;
+        font-size: 1.85rem;
         font-weight: 700;
       }}
       .wm-scoreboard {{
         display: flex;
         justify-content: center;
-        gap: 0.9rem;
+        gap: 0.6rem;
         flex-wrap: wrap;
-        margin-bottom: 1rem;
+        margin-bottom: 0.85rem;
       }}
       .wm-tab {{
         background: #0f172a;
         border: 1px solid #334155;
         border-radius: 8px;
-        padding: 0.45rem 1.1rem;
+        padding: 0.4rem 0.9rem;
         font-weight: bold;
-        font-size: 0.95rem;
+        font-size: 0.9rem;
       }}
       .wm-tab.wins {{ color: #4ade80; border-color: #166534; }}
       .wm-tab.losses {{ color: #f87171; border-color: #991b1b; }}
@@ -172,48 +196,96 @@ st.html(
       .wm-stage {{
         background: #0f172a;
         border-radius: 12px;
-        height: 165px;
+        height: 155px;
         display: flex;
         align-items: center;
         justify-content: center;
-        margin-bottom: 1rem;
+        margin-bottom: 0.85rem;
         border: 1px solid #334155;
         overflow: hidden;
       }}
       .wm-question {{
-        font-size: 1.05rem;
+        font-size: 1rem;
         color: #e2e8f0;
         background: #0f172a;
-        padding: 0.75rem 1rem;
+        padding: 0.7rem 0.9rem;
         border-radius: 8px;
         border-left: 4px solid #38bdf8;
-        margin-bottom: 0.8rem;
+        margin-bottom: 0.7rem;
         text-align: left;
       }}
       .wm-word {{
-        font-size: 2rem;
-        letter-spacing: 0.35rem;
-        margin: 0.8rem 0;
+        font-size: clamp(1.35rem, 6vw, 2rem);
+        letter-spacing: clamp(0.18rem, 1.2vw, 0.35rem);
+        margin: 0.65rem 0;
         font-weight: bold;
         color: #f8fafc;
+        word-break: break-word;
       }}
       .wm-ml {{
         background: #0f172a;
         border: 1px solid #334155;
         border-radius: 10px;
-        padding: 0.65rem;
-        margin-bottom: 0.6rem;
-        font-size: 0.92rem;
+        padding: 0.6rem;
+        margin-bottom: 0.5rem;
+        font-size: 0.9rem;
         color: #a5f3fc;
       }}
       .wm-status {{
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         font-weight: bold;
-        min-height: 1.5rem;
-        margin-top: 0.4rem;
+        min-height: 1.4rem;
+        margin-top: 0.35rem;
       }}
       .wm-status.win {{ color: #4ade80; }}
       .wm-status.lose {{ color: #f87171; }}
+
+      /* Keep the on-screen A-Z grid compact on both desktop and mobile */
+      .st-key-wm_keyboard [data-testid="stHorizontalBlock"] {{
+        display: grid !important;
+        grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
+        gap: 4px !important;
+        width: 100% !important;
+      }}
+      .st-key-wm_keyboard [data-testid="stColumn"],
+      .st-key-wm_keyboard [data-testid="column"] {{
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: unset !important;
+      }}
+      .st-key-wm_keyboard button {{
+        min-height: 2.35rem !important;
+        padding: 0.2rem 0 !important;
+        font-weight: 700 !important;
+      }}
+      .st-key-wm_keyboard button p {{
+        font-size: 0.95rem !important;
+        margin: 0 !important;
+      }}
+
+      /* Mobile input styling */
+      .st-key-letter_input input {{
+        text-align: center !important;
+        font-size: 1rem !important;
+        font-weight: 600 !important;
+      }}
+
+      @media (max-width: 540px) {{
+        .wm-card {{
+          padding: 0.9rem;
+        }}
+        .st-key-wm_keyboard [data-testid="stHorizontalBlock"] {{
+          gap: 3px !important;
+        }}
+        .st-key-wm_keyboard button {{
+          min-height: 2.15rem !important;
+          border-radius: 6px !important;
+        }}
+        .st-key-wm_keyboard button p {{
+          font-size: 0.85rem !important;
+        }}
+      }}
+
       @keyframes floatKiss {{
         0% {{ transform: translate(0, 0) scale(0.6); opacity: 0; }}
         25% {{ opacity: 1; }}
@@ -256,26 +328,136 @@ st.html(
     """
 )
 
-letters = list(string.ascii_uppercase)
-for row_start in range(0, len(letters), 9):
-    row_letters = letters[row_start : row_start + 9]
-    cols = st.columns(9)
-    for col, ch in zip(cols, row_letters):
-        already_guessed = ch in st.session_state.guessed
-        if already_guessed:
-            label = f"✓ {ch}" if ch in st.session_state.secret else f"✕ {ch}"
-        else:
-            label = ch
-        col.button(
-            label,
-            key=f"key_{ch}",
-            disabled=already_guessed or st.session_state.game_over,
-            on_click=make_guess,
-            args=(ch,),
-            use_container_width=True,
-        )
+st.text_input(
+    "Keyboard Input",
+    key="letter_input",
+    max_chars=1,
+    autocomplete="off",
+    placeholder="Tap here to open mobile keyboard (or type A–Z directly on PC)",
+    disabled=st.session_state.game_over,
+    on_change=handle_text_guess,
+    label_visibility="collapsed",
+)
+
+with st.container(key="wm_keyboard"):
+    letters = list(string.ascii_uppercase)
+    for row_start in range(0, len(letters), 9):
+        row_letters = letters[row_start : row_start + 9]
+        cols = st.columns(9)
+        for col, ch in zip(cols, row_letters):
+            already_guessed = ch in st.session_state.guessed
+            col.button(
+                ch,
+                key=f"key_{ch}",
+                type="primary" if (already_guessed and ch in st.session_state.secret) else "secondary",
+                disabled=already_guessed or st.session_state.game_over,
+                on_click=make_guess,
+                args=(ch,),
+                use_container_width=True,
+            )
 
 if st.session_state.game_over:
-    st.button("Next →", type="primary", on_click=start_new_game, use_container_width=True)
+    st.button("Next →", key="next_btn", type="primary", on_click=start_new_game, use_container_width=True)
 elif st.session_state.guessed:
-    st.caption(f"Guessed letters: {', '.join(st.session_state.guessed)}")
+    guessed_display = [
+        f"✓{c}" if c in st.session_state.secret else f"✕{c}"
+        for c in st.session_state.guessed
+    ]
+    st.caption(f"Guessed: {'  '.join(guessed_display)}")
+
+components_script = """
+    <script>
+      (function () {
+        try {
+          const parentDoc = window.parent.document;
+          const parentWin = window.parent;
+
+          const configureMobileInput = () => {
+            const inp = parentDoc.querySelector(".st-key-letter_input input");
+            if (inp) {
+              inp.setAttribute("inputmode", "text");
+              inp.setAttribute("autocapitalize", "characters");
+              inp.setAttribute("autocorrect", "off");
+              inp.setAttribute("spellcheck", "false");
+              inp.setAttribute("enterkeyhint", "go");
+            }
+          };
+          configureMobileInput();
+
+          if (parentWin.__wordmindKeyBound) return;
+          parentWin.__wordmindKeyBound = true;
+
+          const clearInput = (inp) => {
+            const setter = Object.getOwnPropertyDescriptor(
+              parentWin.HTMLInputElement.prototype,
+              "value"
+            )?.set;
+            if (setter) {
+              setter.call(inp, "");
+            } else {
+              inp.value = "";
+            }
+          };
+
+          const clickLetterButton = (letter) => {
+            const btn = parentDoc.querySelector(`.st-key-key_${letter} button`);
+            if (btn && !btn.disabled) {
+              btn.click();
+              return true;
+            }
+            return false;
+          };
+
+          parentDoc.addEventListener("focusin", configureMobileInput);
+
+          parentDoc.addEventListener("input", (e) => {
+            const inp = e.target;
+            if (!inp || !inp.closest || !inp.closest(".st-key-letter_input")) return;
+            const lettersOnly = (inp.value || "").replace(/[^a-zA-Z]/g, "");
+            if (!lettersOnly) {
+              if (inp.value) clearInput(inp);
+              return;
+            }
+            const letter = lettersOnly.slice(-1).toUpperCase();
+            clearInput(inp);
+            clickLetterButton(letter);
+          });
+
+          parentDoc.addEventListener("keydown", (e) => {
+            if (e.ctrlKey || e.altKey || e.metaKey) return;
+            const active = parentDoc.activeElement;
+            const inLetterInput =
+              active && active.closest && active.closest(".st-key-letter_input");
+
+            if (e.key === "Enter") {
+              const nextBtn = parentDoc.querySelector(".st-key-next_btn button");
+              if (nextBtn && !nextBtn.disabled) {
+                e.preventDefault();
+                nextBtn.click();
+              }
+              return;
+            }
+
+            if (inLetterInput) return;
+            if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
+              return;
+            }
+
+            if (/^[a-zA-Z]$/.test(e.key)) {
+              const letter = e.key.toUpperCase();
+              if (clickLetterButton(letter)) {
+                e.preventDefault();
+              }
+            }
+          });
+        } catch (err) {
+          // Fallback to native st.text_input on_change if cross-origin prevents parent access
+        }
+      })();
+    </script>
+    """
+
+if hasattr(st, "iframe"):
+    st.iframe(components_script, height=1)
+else:
+    components.html(components_script, height=0)

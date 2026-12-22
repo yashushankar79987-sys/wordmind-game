@@ -83,11 +83,36 @@
       font-size: 0.9rem;
       color: #a5f3fc;
     }
+    .mobile-input-wrap {
+      margin-bottom: 0.75rem;
+    }
+    #mobileLetterInput {
+      width: 100%;
+      padding: 0.6rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 1rem;
+      text-align: center;
+      outline: none;
+    }
+    #mobileLetterInput:focus {
+      border-color: #38bdf8;
+    }
+    #mobileLetterInput:disabled {
+      opacity: 0.45;
+    }
     .keyboard {
       display: grid;
       grid-template-columns: repeat(9, 1fr);
       gap: 6px;
       margin-top: 0.8rem;
+    }
+    @media (max-width: 520px) {
+      .card { padding: 1.1rem; }
+      .word { font-size: 1.5rem; letter-spacing: 0.2rem; }
+      .keyboard { grid-template-columns: repeat(7, 1fr); gap: 5px; }
     }
     button.key {
       padding: 10px 0;
@@ -166,6 +191,20 @@
     <div class="word" id="wordDisplay">_ _ _ _</div>
     <div class="ml-box" id="mlBox">Loading hint...</div>
     <div id="status"></div>
+    <div class="mobile-input-wrap">
+      <input
+        id="mobileLetterInput"
+        type="text"
+        inputmode="text"
+        autocapitalize="characters"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        maxlength="1"
+        placeholder="Tap here to type using mobile or PC keyboard (A–Z)"
+        aria-label="Type a letter"
+      />
+    </div>
     <div class="keyboard" id="keyboard"></div>
     <button class="next-btn" id="nextBtn" onclick="startGame()">Next →</button>
   </div>
@@ -268,6 +307,8 @@
     }
 
     function renderKeyboard() {
+      const mobileInput = document.getElementById("mobileLetterInput");
+      if (mobileInput) mobileInput.disabled = gameOver;
       const kb = document.getElementById("keyboard");
       kb.innerHTML = "";
       for (let i = 65; i <= 90; i++) {
@@ -355,14 +396,26 @@
       updateUI();
     }
 
+    const mobileLetterInput = document.getElementById("mobileLetterInput");
+    mobileLetterInput.addEventListener("input", () => {
+      const cleaned = mobileLetterInput.value.replace(/[^a-zA-Z]/g, "");
+      mobileLetterInput.value = "";
+      if (cleaned) {
+        makeGuess(cleaned.slice(-1).toUpperCase());
+      }
+    });
+
     document.addEventListener("keydown", (event) => {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.key === "Enter" && gameOver) {
+        event.preventDefault();
+        startGame();
+        return;
+      }
+      if (event.target === mobileLetterInput) return;
       const key = event.key.toUpperCase();
       if (/^[A-Z]$/.test(key)) {
         makeGuess(key);
-      } else if (event.key === "Enter" && gameOver) {
-        event.preventDefault();
-        startGame();
       }
     });
 
