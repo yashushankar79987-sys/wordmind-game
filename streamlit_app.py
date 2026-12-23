@@ -1,6 +1,23 @@
 import html
+import importlib
+import os
+import sys
 import streamlit as st
 import streamlit.components.v1 as components
+
+_APP_DIR = os.path.dirname(os.path.abspath(__file__))
+if _APP_DIR not in sys.path:
+    sys.path.insert(0, _APP_DIR)
+
+import wordmind_core
+
+if not hasattr(wordmind_core, "CATEGORIES") or not hasattr(wordmind_core, "pick_word"):
+    importlib.invalidate_caches()
+    try:
+        wordmind_core = importlib.reload(wordmind_core)
+    except Exception:
+        sys.modules.pop("wordmind_core", None)
+        import wordmind_core
 
 from wordmind_core import CATEGORIES, DIFFICULTIES, VOCAB, WordMindML, pick_word
 
@@ -38,17 +55,33 @@ def _load_round(category, difficulty, exclude):
 
 
 def init_state():
-    """Initialize Streamlit session state matching the uploaded game's features."""
-    if "wins" not in st.session_state:
-        st.session_state.wins = 0
-        st.session_state.losses = 0
-        st.session_state.streak = 0
-        st.session_state.best = 0
-        st.session_state.muted = False
-        st.session_state.category = "All"
-        st.session_state.difficulty = "medium"
-        st.session_state.recent_words = []
-        _load_round("All", "medium", [])
+    """Initialize Streamlit session state safely, even across app version updates."""
+    st.session_state.setdefault("wins", 0)
+    st.session_state.setdefault("losses", 0)
+    st.session_state.setdefault("streak", 0)
+    st.session_state.setdefault("best", 0)
+    st.session_state.setdefault("muted", False)
+    st.session_state.setdefault("category", "All")
+    st.session_state.setdefault("difficulty", "medium")
+    st.session_state.setdefault("recent_words", [])
+
+    required_round_keys = (
+        "secret",
+        "target_category",
+        "target_difficulty",
+        "target_hint",
+        "guessed",
+        "wrong_count",
+        "status",
+        "hints_used",
+        "revealed_hint_letter",
+    )
+    if any(k not in st.session_state for k in required_round_keys):
+        _load_round(
+            st.session_state.category,
+            st.session_state.difficulty,
+            st.session_state.recent_words,
+        )
 
 
 def start_new_round():
