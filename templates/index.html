@@ -414,7 +414,7 @@
           <button type="button" class="diff-btn" data-diff="hard">Hard</button>
         </div>
         <div class="action-group">
-          <button type="button" class="action-btn" id="hintBtn">💡 Hint</button>
+          <button type="button" class="action-btn" id="hintBtn">💡 Hint (2)</button>
           <button type="button" class="action-btn" id="newWordBtn">↻ New Word</button>
         </div>
       </div>
@@ -460,6 +460,7 @@
 
   <script>
     const MAX_LIVES = 6;
+    const MAX_HINTS = 2;
     const CATEGORIES = ['All', 'Animals', 'Countries', 'Food & Drink', 'Technology', 'Science & Space', 'Movies & Culture'];
     const QWERTY_ROWS = [
       ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -613,7 +614,7 @@
     let guessed = new Set();
     let wrongCount = 0;
     let status = 'playing'; // 'playing' | 'won' | 'lost'
-    let hintUsed = false;
+    let hintsUsed = 0;
     let isStarting = false;
     let recentWords = [];
     const stats = loadStats();
@@ -811,6 +812,13 @@
       card.classList.add('shake');
     }
 
+    function renderHintButton() {
+      const btn = document.getElementById('hintBtn');
+      const left = Math.max(0, MAX_HINTS - hintsUsed);
+      btn.textContent = `💡 Hint (${left})`;
+      btn.disabled = status !== 'playing' || hintsUsed >= MAX_HINTS;
+    }
+
     async function startGame() {
       if (isStarting) return;
       isStarting = true;
@@ -818,14 +826,14 @@
       guessed = new Set();
       wrongCount = 0;
       status = 'playing';
-      hintUsed = false;
+      hintsUsed = 0;
 
       const statusEl = document.getElementById('status');
       statusEl.textContent = '';
       statusEl.className = '';
       document.getElementById('nextBtn').style.display = 'none';
       document.getElementById('hintBox').classList.remove('visible');
-      document.getElementById('hintBtn').disabled = false;
+      renderHintButton();
 
       renderStats();
       renderLivesDots();
@@ -884,7 +892,7 @@
           renderStats();
           renderStage();
           renderKeyboard();
-          document.getElementById('hintBtn').disabled = true;
+          renderHintButton();
           statusEl.textContent = `Brilliant! You solved "${secret}" with ${MAX_LIVES - wrongCount} lives left.`;
           statusEl.className = 'win';
           document.getElementById('nextBtn').style.display = 'inline-block';
@@ -909,7 +917,7 @@
           renderWord();
           renderStage();
           renderKeyboard();
-          document.getElementById('hintBtn').disabled = true;
+          renderHintButton();
           statusEl.textContent = `Out of tries! The word was ${secret}.`;
           statusEl.className = 'lose';
           document.getElementById('nextBtn').style.display = 'inline-block';
@@ -918,13 +926,51 @@
       }
     }
 
-    document.getElementById('hintBtn').addEventListener('click', () => {
-      if (status !== 'playing' || hintUsed || !clueHint) return;
-      hintUsed = true;
-      document.getElementById('hintBtn').disabled = true;
-      document.getElementById('hintText').textContent = clueHint;
+    function getCurrentPattern() {
+      return secret
+        .split('')
+        .map((ch) => (!/[A-Z]/.test(ch) || guessed.has(ch) ? ch : '_'))
+        .join('');
+    }
+
+    document.getElementById('hintBtn').addEventListener('click', async () => {
+      if (status !== 'playing' || hintsUsed >= MAX_HINTS || !secret) return;
+
+      if (hintsUsed === 0) {
+        hintsUsed = 1;
+        renderHintButton();
+        document.getElementById('hintText').textContent = clueHint;
+        document.getElementById('hintBox').classList.add('visible');
+        sfx.playHint();
+        return;
+      }
+
+      // Second hint: reveal one unguessed letter from the secret word
+      const unguessed = [...new Set(secret.split('').filter((ch) => /[A-Z]/.test(ch) && !guessed.has(ch)))];
+      if (unguessed.length === 0) return;
+
+      hintsUsed = 2;
+      renderHintButton();
+
+      let revealChar = unguessed[0];
+      try {
+        const res = await fetch('/api/hint', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pattern: getCurrentPattern(), guessed: Array.from(guessed) }),
+        });
+        if (res.ok) {
+          const ml = await res.json();
+          if (ml.hint && unguessed.includes(ml.hint)) {
+            revealChar = ml.hint;
+          }
+        }
+      } catch {}
+
+      document.getElementById('hintText').textContent = `${clueHint} (Letter revealed: ${revealChar})`;
       document.getElementById('hintBox').classList.add('visible');
       sfx.playHint();
+      makeGuess(revealChar);
     });
 
     document.getElementById('newWordBtn').addEventListener('click', startGame);

@@ -2,9 +2,10 @@ import html
 import streamlit as st
 import streamlit.components.v1 as components
 
-from wordmind_core import CATEGORIES, DIFFICULTIES, pick_word
+from wordmind_core import CATEGORIES, DIFFICULTIES, VOCAB, WordMindML, pick_word
 
 MAX_LIVES = 6
+MAX_HINTS = 2
 QWERTY_ROWS = [
     ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
     ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
@@ -12,6 +13,7 @@ QWERTY_ROWS = [
 ]
 
 st.set_page_config(page_title="Word Mind", page_icon="🧠", layout="centered")
+ml_model = WordMindML(VOCAB)
 
 
 def _load_round(category, difficulty, exclude):
@@ -24,10 +26,11 @@ def _load_round(category, difficulty, exclude):
     st.session_state.guessed = []
     st.session_state.wrong_count = 0
     st.session_state.status = "playing"
-    st.session_state.hint_used = False
+    st.session_state.hints_used = 0
+    st.session_state.revealed_hint_letter = ""
     st.session_state.letter_input = ""
     st.session_state.pending_sfx = ""
-    recent = st.session_state.get("recent_words", [])
+    recent = list(st.session_state.get("recent_words", []))
     recent.append(picked["word"])
     if len(recent) > 20:
         recent.pop(0)
@@ -76,11 +79,31 @@ def toggle_sound():
 
 
 def reveal_hint():
-    """Reveal the word clue once per round without losing a life."""
-    if st.session_state.status != "playing" or st.session_state.hint_used:
+    """Allow up to 2 hints per question: 1st shows clue, 2nd reveals a letter."""
+    if st.session_state.status != "playing" or st.session_state.hints_used >= MAX_HINTS:
         return
-    st.session_state.hint_used = True
-    st.session_state.pending_sfx = "hint"
+
+    if st.session_state.hints_used == 0:
+        st.session_state.hints_used = 1
+        st.session_state.pending_sfx = "hint"
+        return
+
+    guessed_set = set(st.session_state.guessed)
+    unguessed = [ch for ch in st.session_state.secret if ch.isalpha() and ch not in guessed_set]
+    if not unguessed:
+        return
+
+    pattern = "".join(ch if (not ch.isalpha() or ch in guessed_set) else "_" for ch in st.session_state.secret)
+    ml = ml_model.analyze_state(pattern, st.session_state.guessed)
+    reveal_char = ml.get("hint", "?")
+    if reveal_char not in unguessed:
+        reveal_char = unguessed[0]
+
+    st.session_state.hints_used = 2
+    st.session_state.revealed_hint_letter = reveal_char
+    make_guess(reveal_char)
+    if st.session_state.status == "playing":
+        st.session_state.pending_sfx = "hint"
 
 
 def is_word_solved():
@@ -524,10 +547,11 @@ with ctrl2:
         label_visibility="collapsed",
     )
 with ctrl3:
+    hints_left = max(0, MAX_HINTS - st.session_state.hints_used)
     st.button(
-        "💡 Hint",
+        f"💡 Hint ({hints_left})",
         key="hint_btn",
-        disabled=st.session_state.status != "playing" or st.session_state.hint_used,
+        disabled=st.session_state.status != "playing" or st.session_state.hints_used >= MAX_HINTS,
         on_click=reveal_hint,
         use_container_width=True,
     )
@@ -555,11 +579,15 @@ if hasattr(st, "iframe"):
 else:
     components.html(stage_html, height=190)
 
-hint_block = (
-    f'<div class="wm-question"><strong>Clue:</strong> {html.escape(st.session_state.target_hint)}</div>'
-    if st.session_state.hint_used
-    else ""
-)
+if st.session_state.hints_used >= 1:
+    extra = (
+        f" (Letter revealed: {html.escape(st.session_state.revealed_hint_letter)})"
+        if st.session_state.revealed_hint_letter
+        else ""
+    )
+    hint_block = f'<div class="wm-question"><strong>Clue:</strong> {html.escape(st.session_state.target_hint)}{extra}</div>'
+else:
+    hint_block = ""
 
 if st.session_state.status == "won":
     status_html = (
