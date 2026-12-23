@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, jsonify
 import os
 
-from wordmind_core import QUESTIONS, VOCAB, WordMindML, pick_question
+from wordmind_core import VOCAB, WordMindML, pick_word
 
 base_dir = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, template_folder=os.path.join(base_dir, "templates"))
@@ -14,8 +14,18 @@ def home():
 
 @app.route("/api/new_word", methods=["GET"])
 def new_word():
-    item = pick_question(request.args.get("exclude", ""))
-    return jsonify({"word": item["word"], "question": item["question"]})
+    category = request.args.get("category", "All")
+    difficulty = request.args.get("difficulty", "medium")
+    exclude_raw = request.args.get("exclude", "")
+    exclude = [w for w in exclude_raw.split(",") if w.strip()]
+    item = pick_word(category=category, difficulty=difficulty, exclude=exclude)
+    return jsonify({
+        "word": item["word"],
+        "hint": item["hint"],
+        "question": item["hint"],
+        "category": item["category"],
+        "difficulty": item["difficulty"],
+    })
 
 @app.route("/api/hint", methods=["POST"])
 def get_hint():
