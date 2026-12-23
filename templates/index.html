@@ -449,8 +449,7 @@
         autocomplete="off"
         autocorrect="off"
         spellcheck="false"
-        maxlength="1"
-        placeholder="Tap to type a letter (A–Z)"
+        placeholder="Tap here to type with mobile / PC keyboard (A–Z)"
         aria-label="Type a letter"
       />
     </div>
@@ -991,10 +990,28 @@
     });
 
     const mobileLetterInput = document.getElementById('mobileLetterInput');
-    mobileLetterInput.addEventListener('input', () => {
+    function handleMobileInputValue() {
       const cleaned = mobileLetterInput.value.replace(/[^a-zA-Z]/g, '');
       mobileLetterInput.value = '';
-      if (cleaned) makeGuess(cleaned.slice(-1).toUpperCase());
+      if (cleaned) {
+        for (const ch of cleaned) {
+          makeGuess(ch.toUpperCase());
+        }
+      }
+      if (status === 'playing') {
+        mobileLetterInput.focus({ preventScroll: true });
+      }
+    }
+    mobileLetterInput.addEventListener('input', (e) => {
+      if (e.isComposing) return;
+      handleMobileInputValue();
+    });
+    mobileLetterInput.addEventListener('compositionend', handleMobileInputValue);
+
+    document.getElementById('wordDisplay').addEventListener('click', () => {
+      if (status === 'playing') {
+        mobileLetterInput.focus({ preventScroll: true });
+      }
     });
 
     document.addEventListener('keydown', (event) => {

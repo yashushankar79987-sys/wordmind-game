@@ -182,10 +182,9 @@ def handle_text_guess():
     """Handle mobile/desktop text input guess."""
     raw = st.session_state.get("letter_input", "")
     st.session_state.letter_input = ""
-    for ch in reversed(raw):
+    for ch in raw:
         if ch.isalpha():
             make_guess(ch)
-            break
 
 
 def build_stage_svg(status, wrong_count):
@@ -645,9 +644,8 @@ st.html(
 st.text_input(
     "Keyboard Input",
     key="letter_input",
-    max_chars=1,
     autocomplete="off",
-    placeholder="Tap to type a letter (A–Z)",
+    placeholder="Tap here to type with mobile / PC keyboard (A–Z)",
     disabled=st.session_state.status != "playing",
     on_change=handle_text_guess,
     label_visibility="collapsed",
@@ -682,6 +680,7 @@ sfx_script = f"""
   (function () {{
     const sfxEvent = "{sfx_to_play}";
     const muted = {str(st.session_state.muted).lower()};
+    const isPlaying = {str(st.session_state.status == "playing").lower()};
     try {{
       const parentWin = window.parent;
       const parentDoc = window.parent.document;
@@ -717,15 +716,25 @@ sfx_script = f"""
         if (inp) {{
           inp.setAttribute("inputmode", "text");
           inp.setAttribute("autocapitalize", "characters");
+          inp.setAttribute("autocomplete", "off");
           inp.setAttribute("autocorrect", "off");
           inp.setAttribute("spellcheck", "false");
           inp.setAttribute("enterkeyhint", "go");
         }}
+        return inp;
       }};
-      configureInput();
+      const currentInp = configureInput();
+      if (!isPlaying) {{
+        parentWin.__wmKeepInputFocus = false;
+      }} else if (parentWin.__wmKeepInputFocus && currentInp && !currentInp.disabled) {{
+        if (parentDoc.activeElement !== currentInp) {{
+          currentInp.focus({{ preventScroll: true }});
+        }}
+      }}
 
-      if (parentWin.__wordmindQwertyBound) return;
-      parentWin.__wordmindQwertyBound = true;
+      if (parentWin.__wmKeyCleanup) {{
+        parentWin.__wmKeyCleanup();
+      }}
 
       const clearInput = (inp) => {{
         const setter = Object.getOwnPropertyDescriptor(
@@ -742,36 +751,92 @@ sfx_script = f"""
         return false;
       }};
 
-      parentDoc.addEventListener("focusin", configureInput);
-      parentDoc.addEventListener("input", (e) => {{
-        const inp = e.target;
-        if (!inp || !inp.closest || !inp.closest(".st-key-letter_input")) return;
+      const submitFromInput = (inp) => {{
         const lettersOnly = (inp.value || "").replace(/[^a-zA-Z]/g, "");
         if (!lettersOnly) {{
           if (inp.value) clearInput(inp);
           return;
         }}
         const letter = lettersOnly.slice(-1).toUpperCase();
+        parentWin.__wmKeepInputFocus = true;
         clearInput(inp);
         clickLetter(letter);
-      }});
+        if (!inp.disabled) {{
+          setTimeout(() => inp.focus({{ preventScroll: true }}), 10);
+        }}
+      }};
 
-      parentDoc.addEventListener("keydown", (e) => {{
+      const onFocusIn = (e) => {{
+        configureInput();
+        if (e.target && e.target.closest && e.target.closest(".st-key-letter_input")) {{
+          parentWin.__wmKeepInputFocus = true;
+        }}
+      }};
+
+      const onPointerDown = (e) => {{
+        if (e.target && e.target.closest && e.target.closest(".wm-word-display")) {{
+          const inp = configureInput();
+          if (inp && !inp.disabled) {{
+            parentWin.__wmKeepInputFocus = true;
+            setTimeout(() => inp.focus({{ preventScroll: true }}), 0);
+          }}
+          return;
+        }}
+        if (e.target && e.target.closest && !e.target.closest(".st-key-letter_input")) {{
+          parentWin.__wmKeepInputFocus = false;
+        }}
+      }};
+
+      const onInput = (e) => {{
+        const inp = e.target;
+        if (!inp || !inp.closest || !inp.closest(".st-key-letter_input")) return;
+        if (e.isComposing) return;
+        submitFromInput(inp);
+      }};
+
+      const onCompositionEnd = (e) => {{
+        const inp = e.target;
+        if (!inp || !inp.closest || !inp.closest(".st-key-letter_input")) return;
+        submitFromInput(inp);
+      }};
+
+      const onKeyDown = (e) => {{
         if (e.ctrlKey || e.altKey || e.metaKey) return;
         const active = parentDoc.activeElement;
         const inLetterInput = active && active.closest && active.closest(".st-key-letter_input");
 
         if (e.key === "Enter") {{
           const nextBtn = parentDoc.querySelector(".st-key-next_btn button");
-          if (nextBtn && !nextBtn.disabled) {{ e.preventDefault(); nextBtn.click(); }}
+          if (nextBtn && !nextBtn.disabled) {{
+            e.preventDefault();
+            nextBtn.click();
+          }}
           return;
         }}
         if (inLetterInput) return;
-        if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
+        if (
+          active &&
+          !(active.closest && active.closest('[data-baseweb="select"]')) &&
+          (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
+        ) return;
         if (/^[a-zA-Z]$/.test(e.key)) {{
           if (clickLetter(e.key.toUpperCase())) e.preventDefault();
         }}
-      }});
+      }};
+
+      parentDoc.addEventListener("focusin", onFocusIn);
+      parentDoc.addEventListener("pointerdown", onPointerDown);
+      parentDoc.addEventListener("input", onInput);
+      parentDoc.addEventListener("compositionend", onCompositionEnd);
+      parentDoc.addEventListener("keydown", onKeyDown);
+
+      parentWin.__wmKeyCleanup = () => {{
+        parentDoc.removeEventListener("focusin", onFocusIn);
+        parentDoc.removeEventListener("pointerdown", onPointerDown);
+        parentDoc.removeEventListener("input", onInput);
+        parentDoc.removeEventListener("compositionend", onCompositionEnd);
+        parentDoc.removeEventListener("keydown", onKeyDown);
+      }};
     }} catch (err) {{}}
   }})();
 </script>
