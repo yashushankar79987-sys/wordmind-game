@@ -224,9 +224,7 @@
       border-left: 4px solid #38bdf8;
       margin-bottom: 0.85rem;
       text-align: left;
-      display: none;
     }
-    .question-box.visible { display: block; }
 
     .word-display {
       display: flex;
@@ -432,7 +430,7 @@
     </div>
 
     <div class="question-box" id="hintBox">
-      <strong>Clue:</strong> <span id="hintText"></span>
+      <strong>Question:</strong> <span id="hintText">Loading...</span>
     </div>
 
     <div class="word-display" id="wordDisplay"></div>
@@ -614,6 +612,7 @@
     let wrongCount = 0;
     let status = 'playing'; // 'playing' | 'won' | 'lost'
     let hintsUsed = 0;
+    let revealedHintLetters = [];
     let isStarting = false;
     let recentWords = [];
     const stats = loadStats();
@@ -826,12 +825,13 @@
       wrongCount = 0;
       status = 'playing';
       hintsUsed = 0;
+      revealedHintLetters = [];
 
       const statusEl = document.getElementById('status');
       statusEl.textContent = '';
       statusEl.className = '';
       document.getElementById('nextBtn').style.display = 'none';
-      document.getElementById('hintBox').classList.remove('visible');
+      document.getElementById('hintText').textContent = 'Loading question...';
       renderHintButton();
 
       renderStats();
@@ -850,6 +850,7 @@
         const data = await res.json();
         secret = data.word.toUpperCase();
         clueHint = data.hint || data.question || '';
+        document.getElementById('hintText').textContent = clueHint;
         document.getElementById('catBadge').textContent = data.category || category;
         document.getElementById('diffBadge').textContent = data.difficulty || difficulty;
 
@@ -935,20 +936,10 @@
     document.getElementById('hintBtn').addEventListener('click', async () => {
       if (status !== 'playing' || hintsUsed >= MAX_HINTS || !secret) return;
 
-      if (hintsUsed === 0) {
-        hintsUsed = 1;
-        renderHintButton();
-        document.getElementById('hintText').textContent = clueHint;
-        document.getElementById('hintBox').classList.add('visible');
-        sfx.playHint();
-        return;
-      }
-
-      // Second hint: reveal one unguessed letter from the secret word
       const unguessed = [...new Set(secret.split('').filter((ch) => /[A-Z]/.test(ch) && !guessed.has(ch)))];
       if (unguessed.length === 0) return;
 
-      hintsUsed = 2;
+      hintsUsed += 1;
       renderHintButton();
 
       let revealChar = unguessed[0];
@@ -966,8 +957,8 @@
         }
       } catch {}
 
-      document.getElementById('hintText').textContent = `${clueHint} (Letter revealed: ${revealChar})`;
-      document.getElementById('hintBox').classList.add('visible');
+      revealedHintLetters.push(revealChar);
+      document.getElementById('hintText').textContent = `${clueHint} (Hint letters: ${revealedHintLetters.join(', ')})`;
       sfx.playHint();
       makeGuess(revealChar);
     });

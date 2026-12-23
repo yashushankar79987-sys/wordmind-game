@@ -44,7 +44,7 @@ def _load_round(category, difficulty, exclude):
     st.session_state.wrong_count = 0
     st.session_state.status = "playing"
     st.session_state.hints_used = 0
-    st.session_state.revealed_hint_letter = ""
+    st.session_state.revealed_hint_letters = []
     st.session_state.letter_input = ""
     st.session_state.pending_sfx = ""
     recent = list(st.session_state.get("recent_words", []))
@@ -74,7 +74,7 @@ def init_state():
         "wrong_count",
         "status",
         "hints_used",
-        "revealed_hint_letter",
+        "revealed_hint_letters",
     )
     if any(k not in st.session_state for k in required_round_keys):
         _load_round(
@@ -112,13 +112,8 @@ def toggle_sound():
 
 
 def reveal_hint():
-    """Allow up to 2 hints per question: 1st shows clue, 2nd reveals a letter."""
+    """Allow up to 2 letter-reveal hints per question while Question stays visible."""
     if st.session_state.status != "playing" or st.session_state.hints_used >= MAX_HINTS:
-        return
-
-    if st.session_state.hints_used == 0:
-        st.session_state.hints_used = 1
-        st.session_state.pending_sfx = "hint"
         return
 
     guessed_set = set(st.session_state.guessed)
@@ -132,8 +127,10 @@ def reveal_hint():
     if reveal_char not in unguessed:
         reveal_char = unguessed[0]
 
-    st.session_state.hints_used = 2
-    st.session_state.revealed_hint_letter = reveal_char
+    st.session_state.hints_used += 1
+    revealed = list(st.session_state.get("revealed_hint_letters", []))
+    revealed.append(reveal_char)
+    st.session_state.revealed_hint_letters = revealed
     make_guess(reveal_char)
     if st.session_state.status == "playing":
         st.session_state.pending_sfx = "hint"
@@ -611,15 +608,13 @@ if hasattr(st, "iframe"):
 else:
     components.html(stage_html, height=190)
 
-if st.session_state.hints_used >= 1:
-    extra = (
-        f" (Letter revealed: {html.escape(st.session_state.revealed_hint_letter)})"
-        if st.session_state.revealed_hint_letter
-        else ""
-    )
-    hint_block = f'<div class="wm-question"><strong>Clue:</strong> {html.escape(st.session_state.target_hint)}{extra}</div>'
-else:
-    hint_block = ""
+revealed_list = st.session_state.get("revealed_hint_letters", [])
+extra = (
+    f" (Hint letters: {', '.join(html.escape(c) for c in revealed_list)})"
+    if revealed_list
+    else ""
+)
+hint_block = f'<div class="wm-question"><strong>Question:</strong> {html.escape(st.session_state.target_hint)}{extra}</div>'
 
 if st.session_state.status == "won":
     status_html = (
