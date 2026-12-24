@@ -1,3 +1,4 @@
+import base64
 import html
 import importlib
 import os
@@ -31,6 +32,17 @@ QWERTY_ROWS = [
 
 st.set_page_config(page_title="Word Mind", page_icon="🧠", layout="centered")
 ml_model = WordMindML(VOCAB)
+
+
+@st.cache_data
+def load_bg_data_uri():
+    """Load static/bg.png as a base64 data URI for the app background."""
+    bg_path = os.path.join(_APP_DIR, "static", "bg.png")
+    if not os.path.exists(bg_path):
+        return ""
+    with open(bg_path, "rb") as f:
+        encoded = base64.b64encode(f.read()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
 
 
 def _load_round(category, difficulty, exclude):
@@ -412,17 +424,38 @@ init_state()
 remaining = MAX_LIVES - st.session_state.wrong_count
 sfx_to_play = st.session_state.get("pending_sfx", "")
 st.session_state.pending_sfx = ""
+bg_data_uri = load_bg_data_uri()
+app_bg_css = (
+    f'linear-gradient(rgba(15, 23, 42, 0.58), rgba(15, 23, 42, 0.58)), url("{bg_data_uri}") center center / cover no-repeat fixed'
+    if bg_data_uri
+    else "#0f172a"
+)
+
+st.markdown(
+    f"""
+    <style>
+      .stApp {{
+        background: {app_bg_css} !important;
+        color: #f8fafc;
+      }}
+      [data-testid="stHeader"] {{
+        background: transparent !important;
+      }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 st.html(
     f"""
     <style>
-      .stApp {{ background: #0f172a; color: #f8fafc; }}
       .block-container {{
         padding: 1rem 0.75rem 1.5rem !important;
         max-width: 680px !important;
       }}
       .wm-card {{
-        background: #1e293b;
+        background: rgba(30, 41, 59, 0.88);
+        backdrop-filter: blur(6px);
         padding: 1.15rem;
         border-radius: 16px;
         box-shadow: 0 10px 30px rgba(0,0,0,0.45);

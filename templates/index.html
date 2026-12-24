@@ -8,7 +8,10 @@
     *, *::before, *::after { box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background: #0f172a;
+      background:
+        linear-gradient(rgba(15, 23, 42, 0.58), rgba(15, 23, 42, 0.58)),
+        url('/static/bg.png') center center / cover no-repeat fixed;
+      background-color: #0f172a;
       color: #f8fafc;
       display: flex;
       flex-direction: column;
@@ -27,7 +30,8 @@
       z-index: 50;
     }
     .card {
-      background: #1e293b;
+      background: rgba(30, 41, 59, 0.88);
+      backdrop-filter: blur(6px);
       padding: 1.6rem;
       border-radius: 16px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.45);
