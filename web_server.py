@@ -1,16 +1,42 @@
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_from_directory, send_file, redirect
+from werkzeug.exceptions import NotFound
 import os
+import tempfile
+import urllib.request
 
 from wordmind_core import VOCAB, WordMindML, pick_word
 
 base_dir = os.path.dirname(os.path.abspath(__file__))
+static_dir = os.path.join(base_dir, "static")
+GITHUB_RAW_BG_URL = "https://raw.githubusercontent.com/yashushankar79987-sys/wordmind-game/main/static/bg.jpg"
+
 app = Flask(
     __name__,
     template_folder=os.path.join(base_dir, "templates"),
-    static_folder=os.path.join(base_dir, "static"),
+    static_folder=None,
 )
 
 ml_model = WordMindML(VOCAB)
+
+@app.route("/static/<path:filename>")
+def serve_static(filename):
+    try:
+        return send_from_directory(static_dir, filename)
+    except NotFound:
+        if filename == "bg.jpg":
+            cache_path = os.path.join(tempfile.gettempdir(), "wordmind_bg.jpg")
+            if not os.path.isfile(cache_path):
+                try:
+                    with urllib.request.urlopen(GITHUB_RAW_BG_URL, timeout=10) as resp:
+                        data = resp.read()
+                    tmp_path = f"{cache_path}.tmp"
+                    with open(tmp_path, "wb") as f:
+                        f.write(data)
+                    os.replace(tmp_path, cache_path)
+                except Exception:
+                    return redirect(GITHUB_RAW_BG_URL, code=302)
+            return send_file(cache_path, mimetype="image/jpeg", max_age=86400)
+        raise
 
 @app.route("/")
 def home():
