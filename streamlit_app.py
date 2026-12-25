@@ -36,13 +36,13 @@ ml_model = WordMindML(VOCAB)
 
 @st.cache_data
 def load_bg_data_uri():
-    """Load static/bg.png as a base64 data URI for the app background."""
-    bg_path = os.path.join(_APP_DIR, "static", "bg.png")
+    """Load static/bg.jpg as a base64 data URI for the app background."""
+    bg_path = os.path.join(_APP_DIR, "static", "bg.jpg")
     if not os.path.exists(bg_path):
         return ""
     with open(bg_path, "rb") as f:
         encoded = base64.b64encode(f.read()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
+    return f"data:image/jpeg;base64,{encoded}"
 
 
 def _load_round(category, difficulty, exclude):
@@ -205,11 +205,11 @@ def build_stage_svg(status, wrong_count):
           <circle cx="112" cy="44" r="3" fill="#0f172a"/>
           <path d="M124 44 Q128 40 132 44" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
           <circle cx="120" cy="56" r="3.5" fill="#f43f5e"/>
-          <line x1="120" y1="70" x2="120" y2="115" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
-          <line x1="120" y1="85" x2="142" y2="66" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <line x1="120" y1="85" x2="96" y2="100" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <line x1="120" y1="115" x2="103" y2="142" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <line x1="120" y1="115" x2="137" y2="142" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+          <line x1="120" y1="70" x2="120" y2="115" stroke="#fb7185" stroke-width="6" stroke-linecap="round"/>
+          <line x1="120" y1="85" x2="142" y2="66" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
+          <line x1="120" y1="85" x2="96" y2="100" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
+          <line x1="120" y1="115" x2="103" y2="142" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
+          <line x1="120" y1="115" x2="137" y2="142" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
           <g class="kiss-toward-1"><text x="120" y="64" text-anchor="middle" font-size="20">💋</text></g>
           <g class="kiss-toward-2"><text x="120" y="64" text-anchor="middle" font-size="18">❤️</text></g>
           <g class="kiss-toward-3"><text x="120" y="64" text-anchor="middle" font-size="16">😘</text></g>
@@ -288,14 +288,14 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sf
           font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }}
         .wm-stage {{
-          background: #0f172a;
+          background: rgba(17, 11, 19, 0.9);
           border-radius: 12px;
           height: 186px;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          border: 1px solid #334155;
+          border: 1px solid #593545;
           padding: 6px 10px;
           box-sizing: border-box;
           position: relative;
@@ -322,7 +322,7 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sf
         .life-dot.danger {{ background: #f87171; animation: warnPulse 1s ease-in-out infinite; }}
         .badges {{ display: flex; gap: 5px; }}
         .badge {{
-          background: #1e293b; color: #a5f3fc; border: 1px solid #334155;
+          background: #2c1d28; color: #fda4af; border: 1px solid #593545;
           border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600;
           text-transform: capitalize;
         }}
@@ -426,9 +426,9 @@ sfx_to_play = st.session_state.get("pending_sfx", "")
 st.session_state.pending_sfx = ""
 bg_data_uri = load_bg_data_uri()
 app_bg_css = (
-    f'linear-gradient(rgba(15, 23, 42, 0.58), rgba(15, 23, 42, 0.58)), url("{bg_data_uri}") center center / cover no-repeat fixed'
+    f'linear-gradient(rgba(18, 12, 20, 0.42), rgba(18, 12, 20, 0.5)), url("{bg_data_uri}") center center / cover no-repeat fixed'
     if bg_data_uri
-    else "#0f172a"
+    else "#160f19"
 )
 
 st.markdown(
@@ -436,10 +436,41 @@ st.markdown(
     <style>
       .stApp {{
         background: {app_bg_css} !important;
-        color: #f8fafc;
+        color: #fff1f2;
       }}
       [data-testid="stHeader"] {{
         background: transparent !important;
+      }}
+      .stApp [data-testid="stButton"] button[kind="secondary"] {{
+        background: rgba(44, 29, 40, 0.92) !important;
+        color: #fff1f2 !important;
+        border: 1px solid #6b3b4e !important;
+        border-radius: 8px !important;
+        transition: all 0.16s ease !important;
+      }}
+      .stApp [data-testid="stButton"] button[kind="secondary"]:hover:not(:disabled) {{
+        background: #fb7185 !important;
+        color: #180f18 !important;
+        border-color: #fda4af !important;
+      }}
+      .stApp [data-testid="stButton"] button[kind="primary"] {{
+        background: linear-gradient(135deg, #e11d48, #f97316) !important;
+        color: #ffffff !important;
+        border: 1px solid #fda4af !important;
+        border-radius: 8px !important;
+      }}
+      .stApp [data-testid="stButton"] button[kind="primary"]:hover:not(:disabled) {{
+        background: linear-gradient(135deg, #f43f5e, #fb923c) !important;
+      }}
+      .stApp [data-baseweb="select"] > div,
+      .stApp .st-key-letter_input input {{
+        background: rgba(25, 17, 28, 0.92) !important;
+        color: #fff1f2 !important;
+        border: 1px solid #6b3b4e !important;
+        border-radius: 8px !important;
+      }}
+      .stApp .st-key-letter_input input:focus {{
+        border-color: #fb7185 !important;
       }}
     </style>
     """,
@@ -454,17 +485,19 @@ st.html(
         max-width: 680px !important;
       }}
       .wm-card {{
-        background: rgba(30, 41, 59, 0.88);
-        backdrop-filter: blur(6px);
+        background: rgba(24, 16, 26, 0.84);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(251, 113, 133, 0.28);
         padding: 1.15rem;
         border-radius: 16px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+        box-shadow: 0 12px 32px rgba(0,0,0,0.52);
         text-align: center;
         margin-bottom: 0.75rem;
       }}
       .wm-title {{
         margin: 0 0 0.7rem 0;
-        color: #38bdf8;
+        color: #fda4af;
+        text-shadow: 0 2px 10px rgba(225, 29, 72, 0.45);
         font-size: 1.85rem;
         font-weight: 700;
       }}
@@ -475,25 +508,25 @@ st.html(
         flex-wrap: wrap;
       }}
       .wm-tab {{
-        background: #0f172a;
-        border: 1px solid #334155;
+        background: rgba(17, 11, 19, 0.88);
+        border: 1px solid #593545;
         border-radius: 8px;
         padding: 0.35rem 0.85rem;
         font-weight: bold;
         font-size: 0.88rem;
       }}
       .wm-tab.wins {{ color: #4ade80; border-color: #166534; }}
-      .wm-tab.losses {{ color: #f87171; border-color: #991b1b; }}
-      .wm-tab.streak {{ color: #38bdf8; border-color: #075985; }}
-      .wm-tab.best {{ color: #fbbf24; border-color: #92400e; }}
-      .wm-tab.tries {{ color: #facc15; border-color: #854d0e; }}
+      .wm-tab.losses {{ color: #fb7185; border-color: #9f1239; }}
+      .wm-tab.streak {{ color: #fb923c; border-color: #9a3412; }}
+      .wm-tab.best {{ color: #fde047; border-color: #854d0e; }}
+      .wm-tab.tries {{ color: #fda4af; border-color: #881337; }}
       .wm-question {{
         font-size: 0.96rem;
-        color: #e2e8f0;
-        background: #0f172a;
+        color: #ffe4e6;
+        background: rgba(17, 11, 19, 0.88);
         padding: 0.65rem 0.9rem;
         border-radius: 8px;
-        border-left: 4px solid #38bdf8;
+        border-left: 4px solid #fb7185;
         margin-bottom: 0.75rem;
         text-align: left;
       }}
@@ -516,14 +549,14 @@ st.html(
         align-items: center;
         justify-content: center;
         border-radius: 8px;
-        background: #0f172a;
-        border-bottom: 3px solid #64748b;
+        background: rgba(17, 11, 19, 0.9);
+        border-bottom: 3px solid #7f4b60;
         font-size: 1.3rem;
         font-weight: 700;
-        color: #f8fafc;
+        color: #fff1f2;
       }}
       .wm-slot.revealed {{ border-bottom-color: #4ade80; }}
-      .wm-slot.missed {{ border-bottom-color: #f87171; color: #f87171; }}
+      .wm-slot.missed {{ border-bottom-color: #fb7185; color: #fb7185; }}
       .wm-status {{
         font-size: 1.02rem;
         font-weight: bold;
