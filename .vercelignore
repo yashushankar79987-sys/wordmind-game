@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*.exe
+*.c
+ml_backend.py
+streamlit_app.py
+.git/
