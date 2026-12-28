@@ -24,6 +24,57 @@ from wordmind_core import CATEGORIES, DIFFICULTIES, VOCAB, WordMindML, pick_word
 
 MAX_LIVES = 6
 MAX_HINTS = 2
+DEFAULT_THEME = {
+    "bg_room": "#090e0d",
+    "screen_bg": "#121c1a",
+    "chassis_bg": "#151b1c",
+    "accent": "#4ade80",
+    "danger": "#ff3b3b",
+    "text_main": "#e2ebe7",
+}
+THEME_PRESETS = {
+    "Tactical Green": dict(DEFAULT_THEME),
+    "Cyber Cyan": {
+        "bg_room": "#060d14",
+        "screen_bg": "#0d1d2b",
+        "chassis_bg": "#152536",
+        "accent": "#22d3ee",
+        "danger": "#f43f5e",
+        "text_main": "#e0f2fe",
+    },
+    "Crimson Ops": {
+        "bg_room": "#12080a",
+        "screen_bg": "#211014",
+        "chassis_bg": "#261519",
+        "accent": "#fb7185",
+        "danger": "#f59e0b",
+        "text_main": "#ffe4e6",
+    },
+    "Amber Gold": {
+        "bg_room": "#100d07",
+        "screen_bg": "#1d170c",
+        "chassis_bg": "#262015",
+        "accent": "#facc15",
+        "danger": "#ef4444",
+        "text_main": "#fef9c3",
+    },
+    "Violet Stealth": {
+        "bg_room": "#0c0814",
+        "screen_bg": "#171026",
+        "chassis_bg": "#211833",
+        "accent": "#c084fc",
+        "danger": "#fb7185",
+        "text_main": "#f3e8ff",
+    },
+    "Arctic Light": {
+        "bg_room": "#dce5ef",
+        "screen_bg": "#f8fafc",
+        "chassis_bg": "#cbd5e1",
+        "accent": "#059669",
+        "danger": "#dc2626",
+        "text_main": "#0f172a",
+    },
+}
 QWERTY_ROWS = [
     ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
     ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
@@ -32,6 +83,116 @@ QWERTY_ROWS = [
 
 st.set_page_config(page_title="WordMind Game", page_icon="🛡️", layout="centered")
 ml_model = WordMindML(VOCAB)
+
+
+def _hex_to_rgb(hex_str):
+    """Convert a #RRGGBB hex string to an (r, g, b) tuple."""
+    clean = (hex_str or "#000000").lstrip("#")
+    if len(clean) == 3:
+        clean = "".join(c * 2 for c in clean)
+    try:
+        val = int(clean, 16)
+        return (val >> 16) & 255, (val >> 8) & 255, val & 255
+    except ValueError:
+        return (74, 222, 128)
+
+
+def _mix_hex(hex_a, hex_b, ratio):
+    """Linearly interpolate between two hex colors."""
+    r1, g1, b1 = _hex_to_rgb(hex_a)
+    r2, g2, b2 = _hex_to_rgb(hex_b)
+    r = max(0, min(255, round(r1 + (r2 - r1) * ratio)))
+    g = max(0, min(255, round(g1 + (g2 - g1) * ratio)))
+    b = max(0, min(255, round(b1 + (b2 - b1) * ratio)))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _rgba(hex_str, alpha):
+    """Format hex color as CSS rgba()."""
+    r, g, b = _hex_to_rgb(hex_str)
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
+def _is_light(hex_str):
+    """Return True if luminance is bright enough for dark-on-light contrast."""
+    r, g, b = _hex_to_rgb(hex_str)
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255.0 > 0.6
+
+
+def build_theme_palette():
+    """Compute derived dashboard CSS colors from session state."""
+    bg_room = st.session_state.get("theme_bg_room", DEFAULT_THEME["bg_room"])
+    screen_bg = st.session_state.get("theme_screen_bg", DEFAULT_THEME["screen_bg"])
+    chassis_bg = st.session_state.get("theme_chassis_bg", DEFAULT_THEME["chassis_bg"])
+    accent = st.session_state.get("theme_accent", DEFAULT_THEME["accent"])
+    danger = st.session_state.get("theme_danger", DEFAULT_THEME["danger"])
+    text_main = st.session_state.get("theme_text_main", DEFAULT_THEME["text_main"])
+    light_screen = _is_light(screen_bg)
+    light_chassis = _is_light(chassis_bg)
+    return {
+        "bg_room": bg_room,
+        "bg_glow": _mix_hex(bg_room, accent, 0.14),
+        "screen_bg": screen_bg,
+        "screen_edge": _mix_hex(screen_bg, bg_room, 0.55),
+        "chassis_bg": chassis_bg,
+        "bezel_border": _mix_hex(chassis_bg, text_main, 0.25),
+        "hud_bg": _rgba(_mix_hex(screen_bg, bg_room, 0.35), 0.88 if light_screen else 0.72),
+        "card_bg": _rgba(screen_bg, 0.9),
+        "intel_bg": _rgba(_mix_hex(screen_bg, accent, 0.08), 0.9),
+        "tab_bg": _rgba(_mix_hex(screen_bg, chassis_bg, 0.3), 0.92),
+        "key_top": _mix_hex(chassis_bg, "#ffffff", 0.4 if light_chassis else 0.14),
+        "key_bot": _mix_hex(chassis_bg, "#000000", 0.1 if light_chassis else 0.12),
+        "key_border": _mix_hex(chassis_bg, text_main, 0.3),
+        "key_shadow": _mix_hex(chassis_bg, "#000000", 0.55),
+        "accent": accent,
+        "accent_bright": _mix_hex(accent, "#0f172a" if light_screen else "#ffffff", 0.18),
+        "danger": danger,
+        "text_main": text_main,
+        "text_bright": text_main if light_screen else _mix_hex(text_main, "#ffffff", 0.35),
+        "text_soft": _mix_hex(text_main, screen_bg, 0.18),
+        "text_muted": _mix_hex(text_main, screen_bg, 0.42),
+        "border_col": _mix_hex(screen_bg, text_main, 0.24),
+        "corner_col": _mix_hex(screen_bg, text_main, 0.44),
+        "slot_bg": _rgba(_mix_hex(screen_bg, bg_room, 0.3), 0.9),
+        "control_bg": _mix_hex(screen_bg, bg_room, 0.45),
+    }
+
+
+def apply_preset_to_state(preset_name):
+    """Apply preset values into theme color session keys."""
+    colors = THEME_PRESETS.get(preset_name)
+    if not colors:
+        return
+    st.session_state.theme_bg_room = colors["bg_room"]
+    st.session_state.theme_screen_bg = colors["screen_bg"]
+    st.session_state.theme_chassis_bg = colors["chassis_bg"]
+    st.session_state.theme_accent = colors["accent"]
+    st.session_state.theme_danger = colors["danger"]
+    st.session_state.theme_text_main = colors["text_main"]
+
+
+def on_theme_preset_change():
+    """Update custom color pickers when user chooses a preset."""
+    selected = st.session_state.get("theme_preset_select", "Tactical Green")
+    if selected in THEME_PRESETS:
+        apply_preset_to_state(selected)
+
+
+def on_custom_color_change():
+    """Switch preset indicator to Custom if edited picker differs from active preset."""
+    selected = st.session_state.get("theme_preset_select", "Tactical Green")
+    preset_colors = THEME_PRESETS.get(selected)
+    if not preset_colors or any(
+        st.session_state.get(f"theme_{k}", "").lower() != v.lower()
+        for k, v in preset_colors.items()
+    ):
+        st.session_state.theme_preset_select = "Custom"
+
+
+def reset_theme_colors():
+    """Reset dashboard theme back to Tactical Green defaults."""
+    st.session_state.theme_preset_select = "Tactical Green"
+    apply_preset_to_state("Tactical Green")
 
 
 @st.cache_data
@@ -76,6 +237,13 @@ def init_state():
     st.session_state.setdefault("category", "All")
     st.session_state.setdefault("difficulty", "medium")
     st.session_state.setdefault("recent_words", [])
+    st.session_state.setdefault("theme_preset_select", "Tactical Green")
+    st.session_state.setdefault("theme_bg_room", DEFAULT_THEME["bg_room"])
+    st.session_state.setdefault("theme_screen_bg", DEFAULT_THEME["screen_bg"])
+    st.session_state.setdefault("theme_chassis_bg", DEFAULT_THEME["chassis_bg"])
+    st.session_state.setdefault("theme_accent", DEFAULT_THEME["accent"])
+    st.session_state.setdefault("theme_danger", DEFAULT_THEME["danger"])
+    st.session_state.setdefault("theme_text_main", DEFAULT_THEME["text_main"])
 
     required_round_keys = (
         "secret",
@@ -196,20 +364,27 @@ def handle_text_guess():
             make_guess(ch)
 
 
-def build_stage_svg(status, wrong_count):
-    """Render tactical phosphor-green/red operator bio-monitor SVG."""
+def build_stage_svg(status, wrong_count, palette):
+    """Render tactical operator bio-monitor SVG in the active dashboard colors."""
+    accent = palette["accent"]
+    accent_bright = palette["accent_bright"]
+    danger = palette["danger"]
+    head_fill = palette["screen_bg"]
+    ink_text = palette["text_main"]
+    frame_stroke = _mix_hex(ink_text, head_fill, 0.5)
+
     if status == "won":
-        return """
+        return f"""
         <svg width="160" height="114" viewBox="0 0 200 130">
-          <circle cx="100" cy="40" r="18" fill="#5efc8d" stroke="#22c55e" stroke-width="2"/>
-          <circle cx="94" cy="36" r="2.5" fill="#09110d"/>
-          <path d="M103 36 Q106 33 109 36" stroke="#09110d" stroke-width="2" fill="none" stroke-linecap="round"/>
-          <circle cx="100" cy="47" r="3" fill="#ff3b3b"/>
-          <line x1="100" y1="58" x2="100" y2="95" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
-          <line x1="100" y1="70" x2="120" y2="55" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
-          <line x1="100" y1="70" x2="80" y2="84" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
-          <line x1="100" y1="95" x2="86" y2="120" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
-          <line x1="100" y1="95" x2="114" y2="120" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="100" cy="40" r="18" fill="{accent_bright}" stroke="{accent}" stroke-width="2"/>
+          <circle cx="94" cy="36" r="2.5" fill="{head_fill}"/>
+          <path d="M103 36 Q106 33 109 36" stroke="{head_fill}" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <circle cx="100" cy="47" r="3" fill="{danger}"/>
+          <line x1="100" y1="58" x2="100" y2="95" stroke="{accent}" stroke-width="5" stroke-linecap="round"/>
+          <line x1="100" y1="70" x2="120" y2="55" stroke="{accent}" stroke-width="4" stroke-linecap="round"/>
+          <line x1="100" y1="70" x2="80" y2="84" stroke="{accent}" stroke-width="4" stroke-linecap="round"/>
+          <line x1="100" y1="95" x2="86" y2="120" stroke="{accent}" stroke-width="4" stroke-linecap="round"/>
+          <line x1="100" y1="95" x2="114" y2="120" stroke="{accent}" stroke-width="4" stroke-linecap="round"/>
           <g class="kiss-toward-1"><text x="100" y="54" text-anchor="middle" font-size="16">💋</text></g>
           <g class="kiss-toward-2"><text x="100" y="54" text-anchor="middle" font-size="14">❤️</text></g>
           <g class="kiss-toward-3"><text x="100" y="54" text-anchor="middle" font-size="13">😘</text></g>
@@ -217,29 +392,29 @@ def build_stage_svg(status, wrong_count):
         """
 
     remaining = MAX_LIVES - wrong_count
-    fig_stroke = "#ff4d4d" if status == "lost" else "#4ade80"
+    fig_stroke = danger if status == "lost" else accent
     face = ""
     if wrong_count >= 1:
         if status == "lost":
             face = (
-                '<text x="100" y="45" text-anchor="middle" fill="#ff4d4d" font-size="8.5" font-weight="bold">X X</text>'
-                '<path d="M94 51 Q100 47 106 51" stroke="#ff4d4d" stroke-width="1.8" fill="none"/>'
+                f'<text x="100" y="45" text-anchor="middle" fill="{danger}" font-size="8.5" font-weight="bold">X X</text>'
+                f'<path d="M94 51 Q100 47 106 51" stroke="{danger}" stroke-width="1.8" fill="none"/>'
             )
         elif remaining <= 1:
             face = (
-                '<circle cx="96" cy="41" r="1.5" fill="#e2ebe7"/>'
-                '<circle cx="104" cy="41" r="1.5" fill="#e2ebe7"/>'
+                f'<circle cx="96" cy="41" r="1.5" fill="{ink_text}"/>'
+                f'<circle cx="104" cy="41" r="1.5" fill="{ink_text}"/>'
                 '<path d="M113 38c2 2.5 2 4 0 5c-2-1-2-2.5 0-5z" fill="#38bdf8"/>'
                 '<path d="M95 50 Q100 47 105 50" stroke="#facc15" stroke-width="1.8" fill="none"/>'
             )
         else:
             face = (
-                '<circle cx="96" cy="41" r="1.5" fill="#e2ebe7"/>'
-                '<circle cx="104" cy="41" r="1.5" fill="#e2ebe7"/>'
-                '<line x1="95" y1="49" x2="105" y2="49" stroke="#e2ebe7" stroke-width="1.8" stroke-linecap="round"/>'
+                f'<circle cx="96" cy="41" r="1.5" fill="{ink_text}"/>'
+                f'<circle cx="104" cy="41" r="1.5" fill="{ink_text}"/>'
+                f'<line x1="95" y1="49" x2="105" y2="49" stroke="{ink_text}" stroke-width="1.8" stroke-linecap="round"/>'
             )
 
-    head = f'<circle cx="100" cy="43" r="12" stroke="{fig_stroke}" stroke-width="3" fill="#09110d"/>' if wrong_count >= 1 else ""
+    head = f'<circle cx="100" cy="43" r="12" stroke="{fig_stroke}" stroke-width="3" fill="{head_fill}"/>' if wrong_count >= 1 else ""
     torso = f'<line x1="100" y1="55" x2="100" y2="87" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 2 else ""
     l_arm = f'<line x1="100" y1="63" x2="82" y2="77" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 3 else ""
     r_arm = f'<line x1="100" y1="63" x2="118" y2="77" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 4 else ""
@@ -248,9 +423,9 @@ def build_stage_svg(status, wrong_count):
 
     return f"""
     <svg width="160" height="114" viewBox="0 0 200 130">
-      <line x1="25" y1="120" x2="95" y2="120" stroke="#4b635c" stroke-width="3.5" stroke-linecap="round"/>
-      <line x1="46" y1="120" x2="46" y2="14" stroke="#4b635c" stroke-width="3.5" stroke-linecap="round"/>
-      <line x1="46" y1="14" x2="100" y2="14" stroke="#4b635c" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="25" y1="120" x2="95" y2="120" stroke="{frame_stroke}" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="46" y1="120" x2="46" y2="14" stroke="{frame_stroke}" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="46" y1="14" x2="100" y2="14" stroke="{frame_stroke}" stroke-width="3.5" stroke-linecap="round"/>
       <g class="{'sway' if status == 'lost' else ''}">
         <line x1="100" y1="14" x2="100" y2="31" stroke="#facc15" stroke-width="2.5"/>
         {head}{face}{torso}{l_arm}{r_arm}{l_leg}{r_leg}
@@ -259,7 +434,7 @@ def build_stage_svg(status, wrong_count):
     """
 
 
-def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
+def render_stage_iframe(status, wrong_count, remaining, category, difficulty, palette):
     """Render tactical Threat Level meter + Operator Bio-Monitor SVG + confetti."""
     bars_html = []
     for i in range(MAX_LIVES):
@@ -281,10 +456,20 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
         defcon_text = f"DEFCON {lvl}"
         defcon_cls = "defcon-text safe" if lvl >= 5 else "defcon-text"
 
-    svg_markup = build_stage_svg(status, wrong_count)
+    svg_markup = build_stage_svg(status, wrong_count, palette)
     safe_cat = html.escape(category)
     safe_diff = html.escape(difficulty)
     confetti_js = "launchConfetti();" if status == "won" else ""
+    accent = palette["accent"]
+    accent_bright = palette["accent_bright"]
+    danger = palette["danger"]
+    text_main = palette["text_main"]
+    text_soft = palette["text_soft"]
+    text_muted = palette["text_muted"]
+    hud_bg = palette["hud_bg"]
+    border_col = palette["border_col"]
+    corner_col = palette["corner_col"]
+    badge_bg = palette["control_bg"]
 
     return f"""
     <!DOCTYPE html>
@@ -298,7 +483,7 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
           height: 100%;
           overflow: hidden;
           font-family: 'Consolas', 'Cascadia Mono', 'Courier New', monospace;
-          color: #e2ebe7;
+          color: {text_main};
         }}
         .threat-stage-grid {{
           display: grid;
@@ -318,8 +503,8 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
         }}
         .hud-box {{
           position: relative;
-          background: rgba(8, 13, 12, 0.85);
-          border: 1px solid #243330;
+          background: {hud_bg};
+          border: 1px solid {border_col};
           padding: 8px 12px;
           display: flex;
           flex-direction: column;
@@ -330,7 +515,7 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
           position: absolute;
           width: 10px;
           height: 10px;
-          border: 1.5px solid #6b7f78;
+          border: 1.5px solid {corner_col};
           pointer-events: none;
         }}
         .corner-tl {{ top: 0; left: 0; border-right: 0; border-bottom: 0; }}
@@ -343,11 +528,11 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
           font-weight: 800;
           letter-spacing: 0.08em;
         }}
-        .defcon-text {{ color: #ff3b3b; text-shadow: 0 0 8px rgba(255, 59, 59, 0.55); }}
-        .defcon-text.safe {{ color: #5efc8d; text-shadow: 0 0 8px rgba(74, 222, 128, 0.5); }}
+        .defcon-text {{ color: {danger}; text-shadow: 0 0 8px {_rgba(danger, 0.55)}; }}
+        .defcon-text.safe {{ color: {accent_bright}; text-shadow: 0 0 8px {_rgba(accent, 0.5)}; }}
         .threat-sub {{
           font-size: 11px;
-          color: #8fa39b;
+          color: {text_muted};
           margin: 3px 0 9px;
           font-family: 'Segoe UI', sans-serif;
         }}
@@ -361,25 +546,25 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
           flex: 1;
           height: 10px;
           border-radius: 999px;
-          background: #334144;
-          border: 1px solid #475559;
+          background: {border_col};
+          border: 1px solid {corner_col};
         }}
         .hazard-seg.active {{
-          background: linear-gradient(90deg, #ff2a2a, #ff5f5f);
-          border-color: #ff8080;
-          box-shadow: 0 0 11px rgba(255, 42, 42, 0.85);
+          background: {danger};
+          border-color: {danger};
+          box-shadow: 0 0 11px {_rgba(danger, 0.85)};
         }}
         .hazard-seg.cleared {{
-          background: linear-gradient(90deg, #22c55e, #4ade80);
-          border-color: #86efac;
-          box-shadow: 0 0 10px rgba(74, 222, 128, 0.65);
+          background: {accent};
+          border-color: {accent_bright};
+          box-shadow: 0 0 10px {_rgba(accent, 0.65)};
         }}
         .strikes-readout {{
           margin-top: 8px;
           font-size: 12px;
           font-weight: 700;
           letter-spacing: 0.08em;
-          color: #cbd5d1;
+          color: {text_soft};
         }}
         .badges {{
           display: flex;
@@ -387,9 +572,9 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
           margin-top: 6px;
         }}
         .badge {{
-          background: #131c1a;
-          color: #4ade80;
-          border: 1px solid #2d423c;
+          background: {badge_bg};
+          color: {accent};
+          border: 1px solid {border_col};
           border-radius: 3px;
           padding: 2px 7px;
           font-size: 10px;
@@ -399,7 +584,7 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
         .bio-label {{
           font-size: 10px;
           letter-spacing: 0.09em;
-          color: #8fa39b;
+          color: {text_muted};
           margin-bottom: 2px;
         }}
         @media (max-width: 480px) {{
@@ -617,6 +802,7 @@ if not st.session_state.get("intro_played", False):
             """
         )
 
+palette = build_theme_palette()
 remaining = MAX_LIVES - st.session_state.wrong_count
 sfx_to_play = st.session_state.get("pending_sfx", "")
 st.session_state.pending_sfx = ""
@@ -624,16 +810,16 @@ wrong_letters = [c for c in st.session_state.guessed if c not in st.session_stat
 wrong_key_css = "\n".join(
     f"""
       .stApp .st-key-key_{ch} button {{
-        background: linear-gradient(180deg, #351618 0%, #1c0c0d 100%) !important;
-        border: 1.5px solid #c53030 !important;
-        color: #ff6b6b !important;
-        box-shadow: 0 0 9px rgba(255, 59, 59, 0.35) !important;
+        background: linear-gradient(180deg, {_rgba(palette['danger'], 0.28)} 0%, {_rgba(palette['danger'], 0.12)} 100%) !important;
+        border: 1.5px solid {palette['danger']} !important;
+        color: {palette['danger']} !important;
+        box-shadow: 0 0 9px {_rgba(palette['danger'], 0.35)} !important;
         opacity: 0.88 !important;
       }}
       .stApp .st-key-key_{ch} button::after {{
         content: " ✕";
         font-size: 0.7em;
-        color: #ff4d4d;
+        color: {palette['danger']};
       }}
     """
     for ch in wrong_letters
@@ -644,49 +830,58 @@ st.markdown(
     <style>
       .stApp {{
         background:
-          radial-gradient(circle at 14% 28%, rgba(34, 66, 56, 0.32) 0%, transparent 38%),
-          radial-gradient(circle at 86% 42%, rgba(28, 58, 54, 0.28) 0%, transparent 42%),
-          radial-gradient(ellipse at 50% 50%, rgba(16, 28, 26, 0.65) 0%, rgba(5, 8, 8, 0.96) 80%),
-          repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.025) 0px, rgba(74, 222, 128, 0.025) 1px, transparent 1px, transparent 36px),
-          repeating-linear-gradient(90deg, rgba(74, 222, 128, 0.02) 0px, rgba(74, 222, 128, 0.02) 1px, transparent 1px, transparent 36px),
-          #090e0d !important;
-        color: #e2ebe7;
+          radial-gradient(circle at 14% 28%, {_rgba(palette['accent'], 0.14)} 0%, transparent 38%),
+          radial-gradient(circle at 86% 42%, {_rgba(palette['accent'], 0.11)} 0%, transparent 42%),
+          radial-gradient(ellipse at 50% 50%, {palette['bg_glow']} 0%, {palette['bg_room']} 82%),
+          repeating-linear-gradient(0deg, {_rgba(palette['accent'], 0.03)} 0px, {_rgba(palette['accent'], 0.03)} 1px, transparent 1px, transparent 36px),
+          repeating-linear-gradient(90deg, {_rgba(palette['accent'], 0.025)} 0px, {_rgba(palette['accent'], 0.025)} 1px, transparent 1px, transparent 36px),
+          {palette['bg_room']} !important;
+        color: {palette['text_main']};
         font-family: 'Consolas', 'Cascadia Mono', 'Courier New', monospace;
       }}
       [data-testid="stHeader"] {{
         background: transparent !important;
       }}
+      .stApp [data-testid="stExpander"] {{
+        background: {palette['hud_bg']} !important;
+        border: 1px solid {palette['border_col']} !important;
+        border-radius: 8px !important;
+      }}
+      .stApp [data-testid="stExpander"] summary,
+      .stApp [data-testid="stExpander"] label {{
+        color: {palette['text_main']} !important;
+      }}
       .stApp [data-testid="stButton"] button[kind="secondary"] {{
-        background: linear-gradient(180deg, #323b3e 0%, #1d2426 100%) !important;
-        color: #e6ecea !important;
-        border: 1px solid #485457 !important;
+        background: linear-gradient(180deg, {palette['key_top']} 0%, {palette['key_bot']} 100%) !important;
+        color: {palette['text_main']} !important;
+        border: 1px solid {palette['key_border']} !important;
         border-radius: 6px !important;
         font-family: 'Consolas', 'Courier New', monospace !important;
-        box-shadow: 0 3px 0 #0d1213, inset 0 1px 0 rgba(255,255,255,0.12) !important;
+        box-shadow: 0 3px 0 {palette['key_shadow']}, inset 0 1px 0 rgba(255,255,255,0.12) !important;
         transition: all 0.14s ease !important;
       }}
       .stApp [data-testid="stButton"] button[kind="secondary"]:hover:not(:disabled) {{
-        border-color: #4ade80 !important;
-        color: #ffffff !important;
+        border-color: {palette['accent']} !important;
+        color: {palette['text_bright']} !important;
       }}
       .stApp [data-testid="stButton"] button[kind="primary"] {{
-        background: linear-gradient(180deg, #1b432b 0%, #0f2919 100%) !important;
-        color: #5efc8d !important;
-        border: 1.5px solid #5efc8d !important;
+        background: linear-gradient(180deg, {_rgba(palette['accent'], 0.34)} 0%, {_rgba(palette['accent'], 0.14)} 100%) !important;
+        color: {palette['accent_bright']} !important;
+        border: 1.5px solid {palette['accent_bright']} !important;
         border-radius: 6px !important;
         font-family: 'Consolas', 'Courier New', monospace !important;
-        box-shadow: 0 0 12px rgba(94, 252, 141, 0.55) !important;
+        box-shadow: 0 0 12px {_rgba(palette['accent_bright'], 0.55)} !important;
       }}
       .stApp [data-baseweb="select"] > div,
       .stApp .st-key-letter_input input {{
-        background: rgba(9, 15, 14, 0.92) !important;
-        color: #5efc8d !important;
-        border: 1px solid #354743 !important;
+        background: {palette['control_bg']} !important;
+        color: {palette['accent_bright']} !important;
+        border: 1px solid {palette['border_col']} !important;
         border-radius: 6px !important;
         font-family: 'Consolas', 'Courier New', monospace !important;
       }}
       .stApp .st-key-letter_input input:focus {{
-        border-color: #5efc8d !important;
+        border-color: {palette['accent_bright']} !important;
       }}
       {wrong_key_css}
     </style>
@@ -700,10 +895,10 @@ st.html(
       .block-container {{
         padding: 1rem 0.9rem 1.5rem !important;
         max-width: 740px !important;
-        background: radial-gradient(ellipse at 50% 35%, #121c1a 0%, #090e0d 100%);
-        border: 4px solid #222a2c;
+        background: radial-gradient(ellipse at 50% 35%, {palette['screen_bg']} 0%, {palette['screen_edge']} 100%);
+        border: 4px solid {palette['chassis_bg']};
         border-radius: 16px;
-        box-shadow: 0 24px 60px rgba(0,0,0,0.85), inset 0 0 32px rgba(0,0,0,0.75);
+        box-shadow: 0 24px 60px rgba(0,0,0,0.72), inset 0 0 32px rgba(0,0,0,0.52);
       }}
       .wm-hud-top {{
         display: flex;
@@ -714,25 +909,25 @@ st.html(
         margin-bottom: 0.65rem;
       }}
       .wm-telemetry {{
-        background: rgba(8, 13, 12, 0.7);
-        border: 1px solid #263632;
+        background: {palette['hud_bg']};
+        border: 1px solid {palette['border_col']};
         padding: 0.45rem 0.7rem;
         font-size: 0.68rem;
-        color: #8fa39b;
+        color: {palette['text_muted']};
         line-height: 1.4;
         letter-spacing: 0.04em;
       }}
-      .wm-telemetry b {{ color: #5efc8d; }}
+      .wm-telemetry b {{ color: {palette['accent_bright']}; }}
       .wm-title-wrap {{ text-align: right; flex: 1; }}
       .wm-title {{
         margin: 0;
-        color: #eef4f1;
+        color: {palette['text_bright']};
         font-size: 1.35rem;
         font-weight: 800;
         letter-spacing: 0.09em;
       }}
       .wm-sub {{
-        color: #4ade80;
+        color: {palette['accent']};
         font-size: 0.66rem;
         letter-spacing: 0.13em;
       }}
@@ -744,22 +939,22 @@ st.html(
         margin-bottom: 0.4rem;
       }}
       .wm-tab {{
-        background: rgba(12, 18, 17, 0.9);
-        border: 1px solid #2b3936;
+        background: {palette['tab_bg']};
+        border: 1px solid {palette['border_col']};
         border-radius: 5px;
         padding: 0.25rem 0.65rem;
         font-weight: 700;
         font-size: 0.74rem;
         letter-spacing: 0.05em;
       }}
-      .wm-tab.wins {{ color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }}
-      .wm-tab.losses {{ color: #f87171; border-color: rgba(248, 113, 113, 0.35); }}
+      .wm-tab.wins {{ color: {palette['accent']}; border-color: {_rgba(palette['accent'], 0.4)}; }}
+      .wm-tab.losses {{ color: {palette['danger']}; border-color: {_rgba(palette['danger'], 0.4)}; }}
       .wm-tab.streak {{ color: #fb923c; border-color: rgba(251, 146, 60, 0.35); }}
       .wm-tab.best {{ color: #facc15; border-color: rgba(250, 204, 21, 0.35); }}
       .wm-tab.tries {{ color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }}
       .wm-card {{
-        background: rgba(8, 13, 12, 0.78);
-        border: 1px solid #273733;
+        background: {palette['card_bg']};
+        border: 1px solid {palette['border_col']};
         padding: 0.85rem 1rem;
         border-radius: 8px;
         text-align: center;
@@ -768,17 +963,17 @@ st.html(
       .wm-question {{
         font-family: 'Segoe UI', sans-serif;
         font-size: 0.94rem;
-        color: #e9f5ef;
-        background: rgba(16, 26, 24, 0.85);
+        color: {palette['text_bright']};
+        background: {palette['intel_bg']};
         padding: 0.5rem 0.75rem;
         border-radius: 4px;
-        border-left: 3px solid #4ade80;
+        border-left: 3px solid {palette['accent']};
         margin-bottom: 0.7rem;
         text-align: left;
       }}
       .wm-question strong {{
         font-family: 'Consolas', monospace;
-        color: #cbd5d1;
+        color: {palette['text_soft']};
         letter-spacing: 0.06em;
       }}
       .wm-word-display {{
@@ -801,11 +996,11 @@ st.html(
         align-items: center;
         justify-content: center;
         border-radius: 4px;
-        background: rgba(13, 20, 19, 0.85);
-        border: 1.5px dashed #475854;
+        background: {palette['slot_bg']};
+        border: 1.5px dashed {palette['border_col']};
         font-size: 1.4rem;
         font-weight: 800;
-        color: #ffffff;
+        color: {palette['text_bright']};
       }}
       .wm-slot:not(.revealed):not(.missed)::after {{
         content: '';
@@ -814,20 +1009,20 @@ st.html(
         width: 16px;
         height: 3px;
         border-radius: 2px;
-        background: #4b5d59;
+        background: {palette['corner_col']};
       }}
-      .wm-slot.punctuation {{ border: none; background: transparent; width: 16px; color: #5efc8d; }}
+      .wm-slot.punctuation {{ border: none; background: transparent; width: 16px; color: {palette['accent_bright']}; }}
       .wm-slot.punctuation::after {{ display: none; }}
       .wm-slot.revealed {{
-        border: 1.5px solid #5efc8d;
-        background: radial-gradient(circle, rgba(74, 222, 128, 0.22) 0%, rgba(16, 36, 25, 0.88) 100%);
-        color: #f0fdf4;
-        box-shadow: 0 0 12px rgba(74, 222, 128, 0.45);
+        border: 1.5px solid {palette['accent_bright']};
+        background: radial-gradient(circle, {_rgba(palette['accent'], 0.24)} 0%, {palette['slot_bg']} 100%);
+        color: {palette['text_bright']};
+        box-shadow: 0 0 12px {_rgba(palette['accent'], 0.45)};
       }}
       .wm-slot.missed {{
-        border: 1.5px solid #ff3b3b;
-        background: rgba(45, 13, 15, 0.78);
-        color: #fca5a5;
+        border: 1.5px solid {palette['danger']};
+        background: {_rgba(palette['danger'], 0.16)};
+        color: {palette['danger']};
       }}
       .wm-status {{
         font-size: 0.94rem;
@@ -836,14 +1031,14 @@ st.html(
         min-height: 1.3rem;
         letter-spacing: 0.04em;
       }}
-      .wm-status.win {{ color: #5efc8d; }}
-      .wm-status.lose {{ color: #ff6b6b; }}
+      .wm-status.win {{ color: {palette['accent_bright']}; }}
+      .wm-status.lose {{ color: {palette['danger']}; }}
       .wm-keypad-label {{
         text-align: center;
         font-size: 0.76rem;
         font-weight: 800;
         letter-spacing: 0.1em;
-        color: #cbd5d1;
+        color: {palette['text_soft']};
         margin: 0.25rem 0 0.1rem;
       }}
 
@@ -950,12 +1145,44 @@ with ctrl5:
         use_container_width=True,
     )
 
+# Dashboard Color Customizer section
+with st.expander("🎨 Customize Dashboard Colors", expanded=False):
+    preset_options = list(THEME_PRESETS.keys()) + ["Custom"]
+    if st.session_state.get("theme_preset_select") not in preset_options:
+        st.session_state.theme_preset_select = "Tactical Green"
+    p_col, r_col = st.columns([3, 1])
+    with p_col:
+        st.selectbox(
+            "Theme Preset",
+            preset_options,
+            key="theme_preset_select",
+            on_change=on_theme_preset_change,
+        )
+    with r_col:
+        st.write("")
+        st.button("↻ Reset", key="reset_theme_btn", on_click=reset_theme_colors, use_container_width=True)
+
+    c1, c2, c3, c4, c5, c6 = st.columns(6)
+    with c1:
+        st.color_picker("Outer BG", key="theme_bg_room", on_change=on_custom_color_change)
+    with c2:
+        st.color_picker("Screen", key="theme_screen_bg", on_change=on_custom_color_change)
+    with c3:
+        st.color_picker("Chassis", key="theme_chassis_bg", on_change=on_custom_color_change)
+    with c4:
+        st.color_picker("Accent", key="theme_accent", on_change=on_custom_color_change)
+    with c5:
+        st.color_picker("Strikes", key="theme_danger", on_change=on_custom_color_change)
+    with c6:
+        st.color_picker("Text", key="theme_text_main", on_change=on_custom_color_change)
+
 stage_html = render_stage_iframe(
     st.session_state.status,
     st.session_state.wrong_count,
     remaining,
     st.session_state.target_category,
     st.session_state.target_difficulty,
+    palette,
 )
 if hasattr(st, "iframe"):
     st.iframe(stage_html, height=166)
@@ -1021,19 +1248,19 @@ if st.session_state.status != "playing":
     st.button("NEXT MISSION [ENTER] ↵", key="next_btn", type="primary", on_click=start_new_round, use_container_width=True)
 
 footer_status = (
-    ("DEFUSED", "#5efc8d")
+    ("DEFUSED", palette["accent_bright"])
     if st.session_state.status == "won"
-    else ("BREACHED", "#ff3b3b")
+    else ("BREACHED", palette["danger"])
     if st.session_state.status == "lost"
-    else ("CRITICAL", "#ff3b3b")
+    else ("CRITICAL", palette["danger"])
     if remaining <= 2
     else ("ALERT", "#facc15")
     if st.session_state.wrong_count > 0
-    else ("SECURE", "#5efc8d")
+    else ("SECURE", palette["accent_bright"])
 )
 st.html(
     f"""
-    <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-weight:700;letter-spacing:0.08em;color:#cbd5d1;padding-top:6px;">
+    <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-weight:700;letter-spacing:0.08em;color:{palette['text_soft']};padding-top:6px;">
       <div>[STATUS: <span style="color:{footer_status[1]};">{footer_status[0]}</span>]</div>
       <div>[SQUAD: WARCOM-1]</div>
     </div>
