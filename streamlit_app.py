@@ -1,4 +1,3 @@
-import base64
 import html
 import importlib
 import os
@@ -30,19 +29,8 @@ QWERTY_ROWS = [
     ["Z", "X", "C", "V", "B", "N", "M"],
 ]
 
-st.set_page_config(page_title="Word Mind", page_icon="🧠", layout="centered")
+st.set_page_config(page_title="OPERATION: CIPHER DEFUSE // Word Mind", page_icon="🛡️", layout="centered")
 ml_model = WordMindML(VOCAB)
-
-
-@st.cache_data
-def load_bg_data_uri():
-    """Load static/bg.jpg as a base64 data URI for the app background."""
-    bg_path = os.path.join(_APP_DIR, "static", "bg.jpg")
-    if not os.path.exists(bg_path):
-        return ""
-    with open(bg_path, "rb") as f:
-        encoded = base64.b64encode(f.read()).decode("ascii")
-    return f"data:image/jpeg;base64,{encoded}"
 
 
 def _load_round(category, difficulty, exclude):
@@ -197,77 +185,89 @@ def handle_text_guess():
 
 
 def build_stage_svg(status, wrong_count):
-    """Render progressive 6-part hangman SVG or flying-kiss-toward-screen win SVG."""
+    """Render tactical phosphor-green/red operator bio-monitor SVG."""
     if status == "won":
         return """
-        <svg width="240" height="150" viewBox="0 0 240 150">
-          <circle cx="120" cy="48" r="22" fill="#fde047" stroke="#facc15" stroke-width="2"/>
-          <circle cx="112" cy="44" r="3" fill="#0f172a"/>
-          <path d="M124 44 Q128 40 132 44" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-          <circle cx="120" cy="56" r="3.5" fill="#f43f5e"/>
-          <line x1="120" y1="70" x2="120" y2="115" stroke="#fb7185" stroke-width="6" stroke-linecap="round"/>
-          <line x1="120" y1="85" x2="142" y2="66" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
-          <line x1="120" y1="85" x2="96" y2="100" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
-          <line x1="120" y1="115" x2="103" y2="142" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
-          <line x1="120" y1="115" x2="137" y2="142" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
-          <g class="kiss-toward-1"><text x="120" y="64" text-anchor="middle" font-size="20">💋</text></g>
-          <g class="kiss-toward-2"><text x="120" y="64" text-anchor="middle" font-size="18">❤️</text></g>
-          <g class="kiss-toward-3"><text x="120" y="64" text-anchor="middle" font-size="16">😘</text></g>
+        <svg width="160" height="114" viewBox="0 0 200 130">
+          <circle cx="100" cy="40" r="18" fill="#5efc8d" stroke="#22c55e" stroke-width="2"/>
+          <circle cx="94" cy="36" r="2.5" fill="#09110d"/>
+          <path d="M103 36 Q106 33 109 36" stroke="#09110d" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <circle cx="100" cy="47" r="3" fill="#ff3b3b"/>
+          <line x1="100" y1="58" x2="100" y2="95" stroke="#4ade80" stroke-width="5" stroke-linecap="round"/>
+          <line x1="100" y1="70" x2="120" y2="55" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
+          <line x1="100" y1="70" x2="80" y2="84" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
+          <line x1="100" y1="95" x2="86" y2="120" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
+          <line x1="100" y1="95" x2="114" y2="120" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>
+          <g class="kiss-toward-1"><text x="100" y="54" text-anchor="middle" font-size="16">💋</text></g>
+          <g class="kiss-toward-2"><text x="100" y="54" text-anchor="middle" font-size="14">❤️</text></g>
+          <g class="kiss-toward-3"><text x="100" y="54" text-anchor="middle" font-size="13">😘</text></g>
         </svg>
         """
 
     remaining = MAX_LIVES - wrong_count
+    fig_stroke = "#ff4d4d" if status == "lost" else "#4ade80"
     face = ""
     if wrong_count >= 1:
         if status == "lost":
             face = (
-                '<text x="120" y="54" text-anchor="middle" fill="#ef4444" font-size="10" font-weight="bold">X  X</text>'
-                '<path d="M113 60 Q120 55 127 60" stroke="#ef4444" stroke-width="2" fill="none"/>'
+                '<text x="100" y="45" text-anchor="middle" fill="#ff4d4d" font-size="8.5" font-weight="bold">X X</text>'
+                '<path d="M94 51 Q100 47 106 51" stroke="#ff4d4d" stroke-width="1.8" fill="none"/>'
             )
         elif remaining <= 1:
             face = (
-                '<circle cx="115" cy="49" r="1.7" fill="#f8fafc"/>'
-                '<circle cx="125" cy="49" r="1.7" fill="#f8fafc"/>'
-                '<path d="M135 45c2 3 2 5 0 6c-2-1-2-3 0-6z" fill="#38bdf8"/>'
-                '<path d="M114 59 Q120 55 126 59" stroke="#facc15" stroke-width="2" fill="none"/>'
+                '<circle cx="96" cy="41" r="1.5" fill="#e2ebe7"/>'
+                '<circle cx="104" cy="41" r="1.5" fill="#e2ebe7"/>'
+                '<path d="M113 38c2 2.5 2 4 0 5c-2-1-2-2.5 0-5z" fill="#38bdf8"/>'
+                '<path d="M95 50 Q100 47 105 50" stroke="#facc15" stroke-width="1.8" fill="none"/>'
             )
         else:
             face = (
-                '<circle cx="115" cy="49" r="1.6" fill="#f8fafc"/>'
-                '<circle cx="125" cy="49" r="1.6" fill="#f8fafc"/>'
-                '<line x1="115" y1="58" x2="125" y2="58" stroke="#f8fafc" stroke-width="2" stroke-linecap="round"/>'
+                '<circle cx="96" cy="41" r="1.5" fill="#e2ebe7"/>'
+                '<circle cx="104" cy="41" r="1.5" fill="#e2ebe7"/>'
+                '<line x1="95" y1="49" x2="105" y2="49" stroke="#e2ebe7" stroke-width="1.8" stroke-linecap="round"/>'
             )
 
-    head = '<circle cx="120" cy="52" r="14" stroke="#f8fafc" stroke-width="3.5" fill="#0f172a"/>' if wrong_count >= 1 else ""
-    torso = '<line x1="120" y1="66" x2="120" y2="104" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong_count >= 2 else ""
-    l_arm = '<line x1="120" y1="76" x2="98" y2="92" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong_count >= 3 else ""
-    r_arm = '<line x1="120" y1="76" x2="142" y2="92" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong_count >= 4 else ""
-    l_leg = '<line x1="120" y1="104" x2="102" y2="128" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong_count >= 5 else ""
-    r_leg = '<line x1="120" y1="104" x2="138" y2="128" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>' if wrong_count >= 6 else ""
+    head = f'<circle cx="100" cy="43" r="12" stroke="{fig_stroke}" stroke-width="3" fill="#09110d"/>' if wrong_count >= 1 else ""
+    torso = f'<line x1="100" y1="55" x2="100" y2="87" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 2 else ""
+    l_arm = f'<line x1="100" y1="63" x2="82" y2="77" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 3 else ""
+    r_arm = f'<line x1="100" y1="63" x2="118" y2="77" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 4 else ""
+    l_leg = f'<line x1="100" y1="87" x2="85" y2="109" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 5 else ""
+    r_leg = f'<line x1="100" y1="87" x2="115" y2="109" stroke="{fig_stroke}" stroke-width="3" stroke-linecap="round"/>' if wrong_count >= 6 else ""
 
     return f"""
-    <svg width="200" height="150" viewBox="0 0 200 150">
-      <line x1="30" y1="140" x2="110" y2="140" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
-      <line x1="55" y1="140" x2="55" y2="18" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
-      <line x1="55" y1="18" x2="120" y2="18" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+    <svg width="160" height="114" viewBox="0 0 200 130">
+      <line x1="25" y1="120" x2="95" y2="120" stroke="#4b635c" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="46" y1="120" x2="46" y2="14" stroke="#4b635c" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="46" y1="14" x2="100" y2="14" stroke="#4b635c" stroke-width="3.5" stroke-linecap="round"/>
       <g class="{'sway' if status == 'lost' else ''}">
-        <line x1="120" y1="18" x2="120" y2="38" stroke="#d97706" stroke-width="3"/>
+        <line x1="100" y1="14" x2="100" y2="31" stroke="#facc15" stroke-width="2.5"/>
         {head}{face}{torso}{l_arm}{r_arm}{l_leg}{r_leg}
       </g>
     </svg>
     """
 
 
-def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sfx_event, muted):
-    """Render animated SVG stage + optional confetti + Web Audio SFX inside st.iframe."""
-    dots_html = []
+def render_stage_iframe(status, wrong_count, remaining, category, difficulty):
+    """Render tactical Threat Level meter + Operator Bio-Monitor SVG + confetti."""
+    bars_html = []
     for i in range(MAX_LIVES):
-        cls = "life-dot"
-        if i >= remaining:
-            cls += " lost"
-        elif remaining == 1:
-            cls += " danger"
-        dots_html.append(f'<span class="{cls}"></span>')
+        cls = "hazard-seg"
+        if status == "won":
+            cls += " cleared"
+        elif i < wrong_count:
+            cls += " active"
+        bars_html.append(f'<span class="{cls}"></span>')
+
+    if status == "won":
+        defcon_text = "NEUTRALIZED"
+        defcon_cls = "defcon-text safe"
+    elif status == "lost":
+        defcon_text = "DETONATED"
+        defcon_cls = "defcon-text"
+    else:
+        lvl = max(1, MAX_LIVES - wrong_count)
+        defcon_text = f"DEFCON {lvl}"
+        defcon_cls = "defcon-text safe" if lvl >= 5 else "defcon-text"
 
     svg_markup = build_stage_svg(status, wrong_count)
     safe_cat = html.escape(category)
@@ -285,18 +285,14 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sf
           background: transparent;
           height: 100%;
           overflow: hidden;
-          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+          font-family: 'Consolas', 'Cascadia Mono', 'Courier New', monospace;
+          color: #e2ebe7;
         }}
-        .wm-stage {{
-          background: rgba(17, 11, 19, 0.9);
-          border-radius: 12px;
-          height: 186px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          border: 1px solid #593545;
-          padding: 6px 10px;
+        .threat-stage-grid {{
+          display: grid;
+          grid-template-columns: 1fr 180px;
+          gap: 10px;
+          height: 158px;
           box-sizing: border-box;
           position: relative;
         }}
@@ -306,35 +302,102 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sf
           width: 100%;
           height: 100%;
           pointer-events: none;
+          z-index: 5;
         }}
-        .lives-bar {{
-          width: 100%;
+        .hud-box {{
+          position: relative;
+          background: rgba(8, 13, 12, 0.85);
+          border: 1px solid #243330;
+          padding: 8px 12px;
           display: flex;
+          flex-direction: column;
           align-items: center;
-          justify-content: space-between;
-          z-index: 2;
+          justify-content: center;
         }}
-        .lives-dots {{ display: flex; gap: 5px; align-items: center; }}
-        .life-dot {{
-          width: 10px; height: 10px; border-radius: 999px; background: #4ade80;
+        .corner-tl, .corner-tr, .corner-bl, .corner-br {{
+          position: absolute;
+          width: 10px;
+          height: 10px;
+          border: 1.5px solid #6b7f78;
+          pointer-events: none;
         }}
-        .life-dot.lost {{ background: #334155; }}
-        .life-dot.danger {{ background: #f87171; animation: warnPulse 1s ease-in-out infinite; }}
-        .badges {{ display: flex; gap: 5px; }}
+        .corner-tl {{ top: 0; left: 0; border-right: 0; border-bottom: 0; }}
+        .corner-tr {{ top: 0; right: 0; border-left: 0; border-bottom: 0; }}
+        .corner-bl {{ bottom: 0; left: 0; border-right: 0; border-top: 0; }}
+        .corner-br {{ bottom: 0; right: 0; border-left: 0; border-top: 0; }}
+
+        .threat-header {{
+          font-size: 13px;
+          font-weight: 800;
+          letter-spacing: 0.08em;
+        }}
+        .defcon-text {{ color: #ff3b3b; text-shadow: 0 0 8px rgba(255, 59, 59, 0.55); }}
+        .defcon-text.safe {{ color: #5efc8d; text-shadow: 0 0 8px rgba(74, 222, 128, 0.5); }}
+        .threat-sub {{
+          font-size: 11px;
+          color: #8fa39b;
+          margin: 3px 0 9px;
+          font-family: 'Segoe UI', sans-serif;
+        }}
+        .hazard-bars {{
+          display: flex;
+          gap: 7px;
+          width: 100%;
+          max-width: 280px;
+        }}
+        .hazard-seg {{
+          flex: 1;
+          height: 10px;
+          border-radius: 999px;
+          background: #334144;
+          border: 1px solid #475559;
+        }}
+        .hazard-seg.active {{
+          background: linear-gradient(90deg, #ff2a2a, #ff5f5f);
+          border-color: #ff8080;
+          box-shadow: 0 0 11px rgba(255, 42, 42, 0.85);
+        }}
+        .hazard-seg.cleared {{
+          background: linear-gradient(90deg, #22c55e, #4ade80);
+          border-color: #86efac;
+          box-shadow: 0 0 10px rgba(74, 222, 128, 0.65);
+        }}
+        .strikes-readout {{
+          margin-top: 8px;
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: #cbd5d1;
+        }}
+        .badges {{
+          display: flex;
+          gap: 6px;
+          margin-top: 6px;
+        }}
         .badge {{
-          background: #2c1d28; color: #fda4af; border: 1px solid #593545;
-          border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600;
-          text-transform: capitalize;
+          background: #131c1a;
+          color: #4ade80;
+          border: 1px solid #2d423c;
+          border-radius: 3px;
+          padding: 2px 7px;
+          font-size: 10px;
+          font-weight: 700;
+          text-transform: uppercase;
         }}
-        @keyframes warnPulse {{
-          0%, 100% {{ transform: scale(1); }}
-          50% {{ transform: scale(1.22); }}
+        .bio-label {{
+          font-size: 10px;
+          letter-spacing: 0.09em;
+          color: #8fa39b;
+          margin-bottom: 2px;
+        }}
+        @media (max-width: 480px) {{
+          .threat-stage-grid {{ grid-template-columns: 1fr 145px; gap: 6px; }}
         }}
         @keyframes kissTowardsScreen {{
           0% {{ transform: translate(0px, 0px) scale(0.35); opacity: 0; }}
           20% {{ opacity: 1; }}
           80% {{ opacity: 1; }}
-          100% {{ transform: translate(0px, 16px) scale(3.2); opacity: 0; }}
+          100% {{ transform: translate(0px, 14px) scale(2.9); opacity: 0; }}
         }}
         .kiss-toward-1 {{ animation: kissTowardsScreen 1.6s ease-in infinite; transform-box: fill-box; transform-origin: center; }}
         .kiss-toward-2 {{ animation: kissTowardsScreen 1.6s ease-in 0.5s infinite; transform-box: fill-box; transform-origin: center; }}
@@ -343,20 +406,30 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sf
           0%, 100% {{ transform: rotate(-4deg); }}
           50% {{ transform: rotate(4deg); }}
         }}
-        .sway {{ transform-box: view-box; transform-origin: 120px 18px; animation: swing 2s ease-in-out infinite; }}
+        .sway {{ transform-box: view-box; transform-origin: 100px 14px; animation: swing 2s ease-in-out infinite; }}
       </style>
     </head>
     <body>
-      <div class="wm-stage">
+      <div class="threat-stage-grid">
         <canvas id="confetti"></canvas>
-        <div class="lives-bar">
-          <div class="lives-dots">{''.join(dots_html)}</div>
+        <div class="hud-box">
+          <span class="corner-tl"></span><span class="corner-tr"></span>
+          <span class="corner-bl"></span><span class="corner-br"></span>
+          <div class="threat-header">THREAT LEVEL: <span class="{defcon_cls}">{defcon_text}</span></div>
+          <div class="threat-sub">Detonation Hazard Stage</div>
+          <div class="hazard-bars">{''.join(bars_html)}</div>
+          <div class="strikes-readout">[{wrong_count}/{MAX_LIVES} STRIKES]</div>
           <div class="badges">
             <span class="badge">{safe_cat}</span>
             <span class="badge">{safe_diff}</span>
           </div>
         </div>
-        {svg_markup}
+        <div class="hud-box">
+          <span class="corner-tl"></span><span class="corner-tr"></span>
+          <span class="corner-bl"></span><span class="corner-br"></span>
+          <div class="bio-label">OPERATOR FEED</div>
+          {svg_markup}
+        </div>
       </div>
       <script>
         function launchConfetti() {{
@@ -364,7 +437,7 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sf
           const ctx = canvas.getContext('2d');
           canvas.width = canvas.offsetWidth;
           canvas.height = canvas.offsetHeight;
-          const colors = ['#4ade80', '#38bdf8', '#fbbf24', '#f472b6', '#a78bfa'];
+          const colors = ['#4ade80', '#5efc8d', '#38bdf8', '#facc15', '#e2ebe7'];
           let parts = [];
           for (let i = 0; i < 65; i++) {{
             const left = i % 2 === 0;
@@ -400,7 +473,7 @@ def render_stage_iframe(status, wrong_count, remaining, category, difficulty, sf
 
 
 def render_word_slots():
-    """Render word slots matching the dark Word Mind template."""
+    """Render glowing green / dashed tactical cipher slots."""
     guessed_set = set(st.session_state.guessed)
     is_lost = st.session_state.status == "lost"
     groups = []
@@ -408,7 +481,7 @@ def render_word_slots():
         slots = []
         for ch in word:
             if not ch.isalpha():
-                slots.append(f'<div class="wm-slot">{html.escape(ch)}</div>')
+                slots.append(f'<div class="wm-slot punctuation">{html.escape(ch)}</div>')
             elif ch in guessed_set:
                 slots.append(f'<div class="wm-slot revealed">{html.escape(ch)}</div>')
             elif is_lost:
@@ -424,54 +497,75 @@ init_state()
 remaining = MAX_LIVES - st.session_state.wrong_count
 sfx_to_play = st.session_state.get("pending_sfx", "")
 st.session_state.pending_sfx = ""
-bg_data_uri = load_bg_data_uri()
-app_bg_css = (
-    f'linear-gradient(rgba(18, 12, 20, 0.42), rgba(18, 12, 20, 0.5)), url("{bg_data_uri}") center center / cover no-repeat fixed'
-    if bg_data_uri
-    else "#160f19"
+wrong_letters = [c for c in st.session_state.guessed if c not in st.session_state.secret]
+wrong_key_css = "\n".join(
+    f"""
+      .stApp .st-key-key_{ch} button {{
+        background: linear-gradient(180deg, #351618 0%, #1c0c0d 100%) !important;
+        border: 1.5px solid #c53030 !important;
+        color: #ff6b6b !important;
+        box-shadow: 0 0 9px rgba(255, 59, 59, 0.35) !important;
+        opacity: 0.88 !important;
+      }}
+      .stApp .st-key-key_{ch} button::after {{
+        content: " ✕";
+        font-size: 0.7em;
+        color: #ff4d4d;
+      }}
+    """
+    for ch in wrong_letters
 )
 
 st.markdown(
     f"""
     <style>
       .stApp {{
-        background: {app_bg_css} !important;
-        color: #fff1f2;
+        background:
+          radial-gradient(circle at 14% 28%, rgba(34, 66, 56, 0.32) 0%, transparent 38%),
+          radial-gradient(circle at 86% 42%, rgba(28, 58, 54, 0.28) 0%, transparent 42%),
+          radial-gradient(ellipse at 50% 50%, rgba(16, 28, 26, 0.65) 0%, rgba(5, 8, 8, 0.96) 80%),
+          repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.025) 0px, rgba(74, 222, 128, 0.025) 1px, transparent 1px, transparent 36px),
+          repeating-linear-gradient(90deg, rgba(74, 222, 128, 0.02) 0px, rgba(74, 222, 128, 0.02) 1px, transparent 1px, transparent 36px),
+          #090e0d !important;
+        color: #e2ebe7;
+        font-family: 'Consolas', 'Cascadia Mono', 'Courier New', monospace;
       }}
       [data-testid="stHeader"] {{
         background: transparent !important;
       }}
       .stApp [data-testid="stButton"] button[kind="secondary"] {{
-        background: rgba(44, 29, 40, 0.92) !important;
-        color: #fff1f2 !important;
-        border: 1px solid #6b3b4e !important;
-        border-radius: 8px !important;
-        transition: all 0.16s ease !important;
+        background: linear-gradient(180deg, #323b3e 0%, #1d2426 100%) !important;
+        color: #e6ecea !important;
+        border: 1px solid #485457 !important;
+        border-radius: 6px !important;
+        font-family: 'Consolas', 'Courier New', monospace !important;
+        box-shadow: 0 3px 0 #0d1213, inset 0 1px 0 rgba(255,255,255,0.12) !important;
+        transition: all 0.14s ease !important;
       }}
       .stApp [data-testid="stButton"] button[kind="secondary"]:hover:not(:disabled) {{
-        background: #fb7185 !important;
-        color: #180f18 !important;
-        border-color: #fda4af !important;
+        border-color: #4ade80 !important;
+        color: #ffffff !important;
       }}
       .stApp [data-testid="stButton"] button[kind="primary"] {{
-        background: linear-gradient(135deg, #e11d48, #f97316) !important;
-        color: #ffffff !important;
-        border: 1px solid #fda4af !important;
-        border-radius: 8px !important;
-      }}
-      .stApp [data-testid="stButton"] button[kind="primary"]:hover:not(:disabled) {{
-        background: linear-gradient(135deg, #f43f5e, #fb923c) !important;
+        background: linear-gradient(180deg, #1b432b 0%, #0f2919 100%) !important;
+        color: #5efc8d !important;
+        border: 1.5px solid #5efc8d !important;
+        border-radius: 6px !important;
+        font-family: 'Consolas', 'Courier New', monospace !important;
+        box-shadow: 0 0 12px rgba(94, 252, 141, 0.55) !important;
       }}
       .stApp [data-baseweb="select"] > div,
       .stApp .st-key-letter_input input {{
-        background: rgba(25, 17, 28, 0.92) !important;
-        color: #fff1f2 !important;
-        border: 1px solid #6b3b4e !important;
-        border-radius: 8px !important;
+        background: rgba(9, 15, 14, 0.92) !important;
+        color: #5efc8d !important;
+        border: 1px solid #354743 !important;
+        border-radius: 6px !important;
+        font-family: 'Consolas', 'Courier New', monospace !important;
       }}
       .stApp .st-key-letter_input input:focus {{
-        border-color: #fb7185 !important;
+        border-color: #5efc8d !important;
       }}
+      {wrong_key_css}
     </style>
     """,
     unsafe_allow_html=True,
@@ -481,54 +575,88 @@ st.html(
     f"""
     <style>
       .block-container {{
-        padding: 1rem 0.75rem 1.5rem !important;
-        max-width: 680px !important;
-      }}
-      .wm-card {{
-        background: rgba(24, 16, 26, 0.84);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(251, 113, 133, 0.28);
-        padding: 1.15rem;
+        padding: 1rem 0.9rem 1.5rem !important;
+        max-width: 740px !important;
+        background: radial-gradient(ellipse at 50% 35%, #121c1a 0%, #090e0d 100%);
+        border: 4px solid #222a2c;
         border-radius: 16px;
-        box-shadow: 0 12px 32px rgba(0,0,0,0.52);
-        text-align: center;
-        margin-bottom: 0.75rem;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.85), inset 0 0 32px rgba(0,0,0,0.75);
       }}
+      .wm-hud-top {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.65rem;
+      }}
+      .wm-telemetry {{
+        background: rgba(8, 13, 12, 0.7);
+        border: 1px solid #263632;
+        padding: 0.45rem 0.7rem;
+        font-size: 0.68rem;
+        color: #8fa39b;
+        line-height: 1.4;
+        letter-spacing: 0.04em;
+      }}
+      .wm-telemetry b {{ color: #5efc8d; }}
+      .wm-title-wrap {{ text-align: right; flex: 1; }}
       .wm-title {{
-        margin: 0 0 0.7rem 0;
-        color: #fda4af;
-        text-shadow: 0 2px 10px rgba(225, 29, 72, 0.45);
-        font-size: 1.85rem;
-        font-weight: 700;
+        margin: 0;
+        color: #eef4f1;
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+      }}
+      .wm-sub {{
+        color: #4ade80;
+        font-size: 0.66rem;
+        letter-spacing: 0.13em;
       }}
       .wm-scoreboard {{
         display: flex;
         justify-content: center;
-        gap: 0.55rem;
+        gap: 0.45rem;
         flex-wrap: wrap;
+        margin-bottom: 0.4rem;
       }}
       .wm-tab {{
-        background: rgba(17, 11, 19, 0.88);
-        border: 1px solid #593545;
-        border-radius: 8px;
-        padding: 0.35rem 0.85rem;
-        font-weight: bold;
-        font-size: 0.88rem;
+        background: rgba(12, 18, 17, 0.9);
+        border: 1px solid #2b3936;
+        border-radius: 5px;
+        padding: 0.25rem 0.65rem;
+        font-weight: 700;
+        font-size: 0.74rem;
+        letter-spacing: 0.05em;
       }}
-      .wm-tab.wins {{ color: #4ade80; border-color: #166534; }}
-      .wm-tab.losses {{ color: #fb7185; border-color: #9f1239; }}
-      .wm-tab.streak {{ color: #fb923c; border-color: #9a3412; }}
-      .wm-tab.best {{ color: #fde047; border-color: #854d0e; }}
-      .wm-tab.tries {{ color: #fda4af; border-color: #881337; }}
-      .wm-question {{
-        font-size: 0.96rem;
-        color: #ffe4e6;
-        background: rgba(17, 11, 19, 0.88);
-        padding: 0.65rem 0.9rem;
+      .wm-tab.wins {{ color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }}
+      .wm-tab.losses {{ color: #f87171; border-color: rgba(248, 113, 113, 0.35); }}
+      .wm-tab.streak {{ color: #fb923c; border-color: rgba(251, 146, 60, 0.35); }}
+      .wm-tab.best {{ color: #facc15; border-color: rgba(250, 204, 21, 0.35); }}
+      .wm-tab.tries {{ color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }}
+      .wm-card {{
+        background: rgba(8, 13, 12, 0.78);
+        border: 1px solid #273733;
+        padding: 0.85rem 1rem;
         border-radius: 8px;
-        border-left: 4px solid #fb7185;
-        margin-bottom: 0.75rem;
+        text-align: center;
+        margin-bottom: 0.45rem;
+      }}
+      .wm-question {{
+        font-family: 'Segoe UI', sans-serif;
+        font-size: 0.94rem;
+        color: #e9f5ef;
+        background: rgba(16, 26, 24, 0.85);
+        padding: 0.5rem 0.75rem;
+        border-radius: 4px;
+        border-left: 3px solid #4ade80;
+        margin-bottom: 0.7rem;
         text-align: left;
+      }}
+      .wm-question strong {{
+        font-family: 'Consolas', monospace;
+        color: #cbd5d1;
+        letter-spacing: 0.06em;
       }}
       .wm-word-display {{
         display: flex;
@@ -539,82 +667,121 @@ st.html(
       }}
       .wm-word-group {{
         display: inline-flex;
-        gap: 5px;
+        gap: 7px;
         flex-wrap: nowrap;
       }}
       .wm-slot {{
-        width: 34px;
-        height: 42px;
+        position: relative;
+        width: 40px;
+        height: 48px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        border-radius: 8px;
-        background: rgba(17, 11, 19, 0.9);
-        border-bottom: 3px solid #7f4b60;
-        font-size: 1.3rem;
-        font-weight: 700;
-        color: #fff1f2;
+        border-radius: 4px;
+        background: rgba(13, 20, 19, 0.85);
+        border: 1.5px dashed #475854;
+        font-size: 1.4rem;
+        font-weight: 800;
+        color: #ffffff;
       }}
-      .wm-slot.revealed {{ border-bottom-color: #4ade80; }}
-      .wm-slot.missed {{ border-bottom-color: #fb7185; color: #fb7185; }}
+      .wm-slot:not(.revealed):not(.missed)::after {{
+        content: '';
+        position: absolute;
+        bottom: 8px;
+        width: 16px;
+        height: 3px;
+        border-radius: 2px;
+        background: #4b5d59;
+      }}
+      .wm-slot.punctuation {{ border: none; background: transparent; width: 16px; color: #5efc8d; }}
+      .wm-slot.punctuation::after {{ display: none; }}
+      .wm-slot.revealed {{
+        border: 1.5px solid #5efc8d;
+        background: radial-gradient(circle, rgba(74, 222, 128, 0.22) 0%, rgba(16, 36, 25, 0.88) 100%);
+        color: #f0fdf4;
+        box-shadow: 0 0 12px rgba(74, 222, 128, 0.45);
+      }}
+      .wm-slot.missed {{
+        border: 1.5px solid #ff3b3b;
+        background: rgba(45, 13, 15, 0.78);
+        color: #fca5a5;
+      }}
       .wm-status {{
-        font-size: 1.02rem;
-        font-weight: bold;
-        margin-top: 0.55rem;
-        min-height: 1.35rem;
+        font-size: 0.94rem;
+        font-weight: 800;
+        margin-top: 0.5rem;
+        min-height: 1.3rem;
+        letter-spacing: 0.04em;
       }}
-      .wm-status.win {{ color: #4ade80; }}
-      .wm-status.lose {{ color: #f87171; }}
+      .wm-status.win {{ color: #5efc8d; }}
+      .wm-status.lose {{ color: #ff6b6b; }}
+      .wm-keypad-label {{
+        text-align: center;
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        color: #cbd5d1;
+        margin: 0.25rem 0 0.1rem;
+      }}
 
       .st-key-wm_qwerty [data-testid="stHorizontalBlock"] {{
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         justify-content: center !important;
-        gap: 4px !important;
+        gap: 5px !important;
         width: 100% !important;
       }}
       .st-key-wm_qwerty [data-testid="stColumn"],
       .st-key-wm_qwerty [data-testid="column"] {{
         flex: 1 1 0 !important;
         min-width: 0 !important;
-        max-width: 44px !important;
+        max-width: 46px !important;
         width: auto !important;
       }}
       .st-key-wm_qwerty button {{
-        min-height: 2.35rem !important;
+        min-height: 2.5rem !important;
         padding: 0.15rem 0 !important;
         font-weight: 700 !important;
       }}
       .st-key-wm_qwerty button p {{
-        font-size: 0.9rem !important;
+        font-size: 0.92rem !important;
         margin: 0 !important;
       }}
       .st-key-letter_input input {{
         text-align: center !important;
-        font-size: 0.98rem !important;
+        font-size: 0.88rem !important;
         font-weight: 600 !important;
       }}
       .st-key-letter_input [data-testid="InputInstructions"] {{
         display: none !important;
       }}
       @media (max-width: 540px) {{
-        .wm-slot {{ width: 27px; height: 35px; font-size: 1.1rem; }}
+        .wm-title-wrap {{ text-align: left; }}
+        .wm-slot {{ width: 29px; height: 37px; font-size: 1.15rem; }}
         .st-key-wm_qwerty [data-testid="stHorizontalBlock"] {{ gap: 3px !important; }}
-        .st-key-wm_qwerty button {{ min-height: 2.1rem !important; }}
+        .st-key-wm_qwerty button {{ min-height: 2.15rem !important; }}
         .st-key-wm_qwerty button p {{ font-size: 0.8rem !important; }}
       }}
     </style>
 
-    <div class="wm-card">
-      <div class="wm-title">Word Mind</div>
-      <div class="wm-scoreboard">
-        <div class="wm-tab wins">Wins: {st.session_state.wins}</div>
-        <div class="wm-tab losses">Losses: {st.session_state.losses}</div>
-        <div class="wm-tab streak">Streak: {st.session_state.streak}</div>
-        <div class="wm-tab best">Best: {st.session_state.best}</div>
-        <div class="wm-tab tries">Lives: {remaining} / {MAX_LIVES}</div>
+    <div class="wm-hud-top">
+      <div class="wm-telemetry">
+        <div>OBJ: DECRYPT_CIPHER // HVT-01</div>
+        <div>● <b>COMMS ENCRYPTED</b></div>
+        <div>GRID: 26.85°N 75.82°E</div>
       </div>
+      <div class="wm-title-wrap">
+        <div class="wm-title">OPERATION: CIPHER DEFUSE</div>
+        <div class="wm-sub">WORD MIND // TACTICAL DECRYPTION CONSOLE</div>
+      </div>
+    </div>
+    <div class="wm-scoreboard">
+      <div class="wm-tab wins">DEFUSED: {st.session_state.wins}</div>
+      <div class="wm-tab losses">BREACHED: {st.session_state.losses}</div>
+      <div class="wm-tab streak">STREAK: {st.session_state.streak}</div>
+      <div class="wm-tab best">BEST: {st.session_state.best}</div>
+      <div class="wm-tab tries">LIVES: {remaining}/{MAX_LIVES}</div>
     </div>
     """
 )
@@ -644,17 +811,17 @@ with ctrl2:
 with ctrl3:
     hints_left = max(0, MAX_HINTS - st.session_state.hints_used)
     st.button(
-        f"💡 Hint ({hints_left})",
+        f"💡 HINT ({hints_left})",
         key="hint_btn",
         disabled=st.session_state.status != "playing" or st.session_state.hints_used >= MAX_HINTS,
         on_click=reveal_hint,
         use_container_width=True,
     )
 with ctrl4:
-    st.button("↻ New", key="new_word_btn", on_click=start_new_round, use_container_width=True)
+    st.button("↻ NEW", key="new_word_btn", on_click=start_new_round, use_container_width=True)
 with ctrl5:
     st.button(
-        "🔇 Off" if st.session_state.muted else "🔊 On",
+        "🔇 OFF" if st.session_state.muted else "🔊 ON",
         key="sound_btn",
         on_click=toggle_sound,
         use_container_width=True,
@@ -666,29 +833,27 @@ stage_html = render_stage_iframe(
     remaining,
     st.session_state.target_category,
     st.session_state.target_difficulty,
-    sfx_to_play,
-    st.session_state.muted,
 )
 if hasattr(st, "iframe"):
-    st.iframe(stage_html, height=190)
+    st.iframe(stage_html, height=166)
 else:
-    components.html(stage_html, height=190)
+    components.html(stage_html, height=166)
 
 revealed_list = st.session_state.get("revealed_hint_letters", [])
 extra = (
-    f" (Hint letters: {', '.join(html.escape(c) for c in revealed_list)})"
+    f" [DECRYPTED HINTS: {', '.join(html.escape(c) for c in revealed_list)}]"
     if revealed_list
     else ""
 )
-hint_block = f'<div class="wm-question"><strong>Question:</strong> {html.escape(st.session_state.target_hint)}{extra}</div>'
+hint_block = f'<div class="wm-question"><strong>CLASSIFIED INTEL:</strong> {html.escape(st.session_state.target_hint)}{extra}</div>'
 
 if st.session_state.status == "won":
     status_html = (
-        f'<div class="wm-status win">Brilliant! You solved "{st.session_state.secret}" '
-        f'with {remaining} {"life" if remaining == 1 else "lives"} left.</div>'
+        f'<div class="wm-status win">CIPHER DEFUSED: "{st.session_state.secret}" '
+        f'({remaining} {"LIFE" if remaining == 1 else "LIVES"} REMAINING)</div>'
     )
 elif st.session_state.status == "lost":
-    status_html = f'<div class="wm-status lose">Out of tries! The word was {st.session_state.secret}.</div>'
+    status_html = f'<div class="wm-status lose">DETONATION TRIGGERED — CIPHER WAS "{st.session_state.secret}".</div>'
 else:
     status_html = '<div class="wm-status">&nbsp;</div>'
 
@@ -706,11 +871,13 @@ st.text_input(
     "Keyboard Input",
     key="letter_input",
     autocomplete="off",
-    placeholder="Tap here to type with mobile / PC keyboard (A–Z)",
+    placeholder="> TAP TO TYPE ON MOBILE / PC KEYBOARD (A–Z)",
     disabled=st.session_state.status != "playing",
     on_change=handle_text_guess,
     label_visibility="collapsed",
 )
+
+st.html('<div class="wm-keypad-label">TACTICAL FIELD KEYPAD:</div>')
 
 with st.container(key="wm_qwerty"):
     for row in QWERTY_ROWS:
@@ -728,13 +895,27 @@ with st.container(key="wm_qwerty"):
             )
 
 if st.session_state.status != "playing":
-    st.button("Play Again ↵", key="next_btn", type="primary", on_click=start_new_round, use_container_width=True)
-elif st.session_state.guessed:
-    guessed_display = [
-        f"✓{c}" if c in st.session_state.secret else f"✕{c}"
-        for c in st.session_state.guessed
-    ]
-    st.caption(f"Guessed: {'  '.join(guessed_display)}")
+    st.button("NEXT MISSION [ENTER] ↵", key="next_btn", type="primary", on_click=start_new_round, use_container_width=True)
+
+footer_status = (
+    ("DEFUSED", "#5efc8d")
+    if st.session_state.status == "won"
+    else ("BREACHED", "#ff3b3b")
+    if st.session_state.status == "lost"
+    else ("CRITICAL", "#ff3b3b")
+    if remaining <= 2
+    else ("ALERT", "#facc15")
+    if st.session_state.wrong_count > 0
+    else ("SECURE", "#5efc8d")
+)
+st.html(
+    f"""
+    <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-weight:700;letter-spacing:0.08em;color:#cbd5d1;padding-top:6px;">
+      <div>[STATUS: <span style="color:{footer_status[1]};">{footer_status[0]}</span>]</div>
+      <div>[SQUAD: WARCOM-1]</div>
+    </div>
+    """
+)
 
 sfx_script = f"""
 <script>
