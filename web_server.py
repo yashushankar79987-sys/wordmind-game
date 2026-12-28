@@ -8,7 +8,11 @@ from wordmind_core import VOCAB, WordMindML, pick_word
 
 base_dir = os.path.dirname(os.path.abspath(__file__))
 static_dir = os.path.join(base_dir, "static")
-GITHUB_RAW_BG_URL = "https://raw.githubusercontent.com/yashushankar79987-sys/wordmind-game/main/static/bg.jpg"
+GITHUB_RAW_STATIC_BASE = "https://raw.githubusercontent.com/yashushankar79987-sys/wordmind-game/main/static"
+REMOTE_STATIC_ASSETS = {
+    "bg.jpg": "image/jpeg",
+    "poster.jpg": "image/jpeg",
+}
 
 app = Flask(
     __name__,
@@ -23,19 +27,22 @@ def serve_static(filename):
     try:
         return send_from_directory(static_dir, filename)
     except NotFound:
-        if filename == "bg.jpg":
-            cache_path = os.path.join(tempfile.gettempdir(), "wordmind_bg.jpg")
+        mimetype = REMOTE_STATIC_ASSETS.get(filename)
+        if mimetype:
+            safe_name = os.path.basename(filename)
+            cache_path = os.path.join(tempfile.gettempdir(), f"wordmind_{safe_name}")
+            raw_url = f"{GITHUB_RAW_STATIC_BASE}/{safe_name}"
             if not os.path.isfile(cache_path):
                 try:
-                    with urllib.request.urlopen(GITHUB_RAW_BG_URL, timeout=10) as resp:
+                    with urllib.request.urlopen(raw_url, timeout=10) as resp:
                         data = resp.read()
                     tmp_path = f"{cache_path}.tmp"
                     with open(tmp_path, "wb") as f:
                         f.write(data)
                     os.replace(tmp_path, cache_path)
                 except Exception:
-                    return redirect(GITHUB_RAW_BG_URL, code=302)
-            return send_file(cache_path, mimetype="image/jpeg", max_age=86400)
+                    return redirect(raw_url, code=302)
+            return send_file(cache_path, mimetype=mimetype, max_age=86400)
         raise
 
 @app.route("/")

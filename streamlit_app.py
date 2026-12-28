@@ -1,3 +1,4 @@
+import base64
 import html
 import importlib
 import os
@@ -31,6 +32,17 @@ QWERTY_ROWS = [
 
 st.set_page_config(page_title="WordMind Game", page_icon="🛡️", layout="centered")
 ml_model = WordMindML(VOCAB)
+
+
+@st.cache_data
+def load_poster_data_uri():
+    """Load static/poster.jpg as a base64 data URI for the 5s intro splash."""
+    poster_path = os.path.join(_APP_DIR, "static", "poster.jpg")
+    if not os.path.exists(poster_path):
+        return ""
+    with open(poster_path, "rb") as f:
+        encoded = base64.b64encode(f.read()).decode("ascii")
+    return f"data:image/jpeg;base64,{encoded}"
 
 
 def _load_round(category, difficulty, exclude):
@@ -493,6 +505,117 @@ def render_word_slots():
 
 
 init_state()
+
+if not st.session_state.get("intro_played", False):
+    st.session_state.intro_played = True
+    poster_uri = load_poster_data_uri()
+    if poster_uri:
+        st.html(
+            f"""
+            <style>
+              .wm-poster-splash {{
+                position: fixed;
+                inset: 0;
+                z-index: 999999;
+                background: #050807;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                animation: wmSplashFade 5.4s ease forwards;
+              }}
+              .wm-splash-bg {{
+                position: absolute;
+                inset: -8%;
+                background: url("{poster_uri}") center center / cover no-repeat;
+                filter: blur(26px) brightness(0.32) saturate(1.25);
+                transform: scale(1.1);
+              }}
+              .wm-splash-frame {{
+                position: relative;
+                width: min(94vw, 94vh);
+                aspect-ratio: 1 / 1;
+                max-height: 92vh;
+                border-radius: 14px;
+                overflow: hidden;
+                border: 1.5px solid rgba(250, 204, 21, 0.42);
+                box-shadow: 0 28px 80px rgba(0,0,0,0.9);
+                background: #090d0c;
+              }}
+              .wm-splash-img {{
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+                transform-origin: 50% 42%;
+                animation: wmPosterDrift 5s ease-out forwards;
+              }}
+              .wm-splash-sweep {{
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(112deg, transparent 25%, rgba(255,232,160,0.18) 48%, rgba(255,255,255,0.22) 50%, transparent 72%);
+                transform: translateX(-120%);
+                animation: wmSweep 2.4s ease-in-out 0.4s forwards;
+                pointer-events: none;
+              }}
+              .wm-splash-hud {{
+                position: absolute;
+                left: 0; right: 0; bottom: 0;
+                padding: 16px 18px 14px;
+                background: linear-gradient(180deg, transparent 0%, rgba(5,9,8,0.92) 55%, rgba(5,9,8,0.98) 100%);
+              }}
+              .wm-splash-label {{
+                font-family: 'Consolas', monospace;
+                font-size: 12px;
+                font-weight: 700;
+                letter-spacing: 0.1em;
+                color: #facc15;
+                margin-bottom: 6px;
+              }}
+              .wm-splash-track {{
+                width: 100%;
+                height: 5px;
+                border-radius: 999px;
+                background: rgba(255,255,255,0.15);
+                overflow: hidden;
+              }}
+              .wm-splash-bar {{
+                height: 100%;
+                width: 0%;
+                background: linear-gradient(90deg, #facc15, #4ade80);
+                animation: wmBar5s 5s linear forwards;
+              }}
+              @keyframes wmPosterDrift {{
+                0% {{ transform: scale(1) translate3d(0,0,0); }}
+                50% {{ transform: scale(1.045) translate3d(-0.6%, -0.8%, 0); }}
+                100% {{ transform: scale(1.085) translate3d(0.4%, -1.4%, 0); }}
+              }}
+              @keyframes wmSweep {{
+                0% {{ transform: translateX(-120%); }}
+                100% {{ transform: translateX(130%); }}
+              }}
+              @keyframes wmBar5s {{
+                0% {{ width: 0%; }}
+                100% {{ width: 100%; }}
+              }}
+              @keyframes wmSplashFade {{
+                0%, 91% {{ opacity: 1; visibility: visible; }}
+                100% {{ opacity: 0; visibility: hidden; pointer-events: none; }}
+              }}
+            </style>
+            <div class="wm-poster-splash">
+              <div class="wm-splash-bg"></div>
+              <div class="wm-splash-frame">
+                <img src="{poster_uri}" alt="WordMind Poster" class="wm-splash-img" />
+                <div class="wm-splash-sweep"></div>
+                <div class="wm-splash-hud">
+                  <div class="wm-splash-label">● DEPLOYING WORDMIND CONSOLE...</div>
+                  <div class="wm-splash-track"><div class="wm-splash-bar"></div></div>
+                </div>
+              </div>
+            </div>
+            """
+        )
 
 remaining = MAX_LIVES - st.session_state.wrong_count
 sfx_to_play = st.session_state.get("pending_sfx", "")
