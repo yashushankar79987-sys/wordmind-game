@@ -29,7 +29,7 @@ QWERTY_ROWS = [
     ["Z", "X", "C", "V", "B", "N", "M"],
 ]
 
-st.set_page_config(page_title="OPERATION: CIPHER DEFUSE // Word Mind", page_icon="🛡️", layout="centered")
+st.set_page_config(page_title="WordMind Game", page_icon="🛡️", layout="centered")
 ml_model = WordMindML(VOCAB)
 
 
@@ -772,8 +772,8 @@ st.html(
         <div>GRID: 26.85°N 75.82°E</div>
       </div>
       <div class="wm-title-wrap">
-        <div class="wm-title">OPERATION: CIPHER DEFUSE</div>
-        <div class="wm-sub">WORD MIND // TACTICAL DECRYPTION CONSOLE</div>
+        <div class="wm-title">WORDMIND GAME</div>
+        <div class="wm-sub">TACTICAL DECRYPTION CONSOLE</div>
       </div>
     </div>
     <div class="wm-scoreboard">
